@@ -102,6 +102,9 @@
   .ring { width: 150px; height: 150px; border-radius: 50%; background: #fff; display: grid; place-items: center; margin: auto 0;
     box-shadow: 0 0 0 0 rgba(33,192,99,.35); transition: box-shadow .12s; }
   .ring img { width: 118px; height: 118px; object-fit: contain; }
+  .soundbtn { background: var(--green); color: #0b141a; border: 0; border-radius: 22px; padding: 10px 18px; font: inherit;
+    font-weight: 600; cursor: pointer; margin-bottom: 14px; }
+  .soundbtn[hidden] { display: none; }
   .tip { font-size: 13px; color: var(--muted); text-align: center; max-width: 310px; margin-bottom: 18px; }
   .controls { width: 100%; background: var(--panel); border-radius: 30px; display: flex; justify-content: space-around; padding: 12px 6px; }
   .round { width: 54px; height: 54px; border-radius: 50%; border: 0; cursor: pointer; display: grid; place-items: center; color: var(--ink);
@@ -157,6 +160,7 @@ Ask me about NIC replacement, a birth certificate copy or business registration,
       <h2>Sahaya</h2>
       <div class="st" id="callStatus">Calling…</div>
       <div class="ring" id="ring"><img src="/simulator/static/sahaya-logo.webp" alt=""></div>
+      <button class="soundbtn" id="soundBtn" hidden>🔊 Tap to hear Sahaya</button>
       <div class="tip">Try: "I lost my NIC. What should I do?" · "මගේ හැඳුනුම්පත නැති වුණා" · "என் அடையாள அட்டை தொலைந்துவிட்டது"</div>
       <div class="controls">
         <button class="round" id="spkBtn" aria-label="Speaker" title="Speaker"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg></button>
@@ -246,8 +250,25 @@ $("photoBtn").onclick = $("attachBtn").onclick = () => { bubble("out", "📷 Pho
 let pc, mic, startedAt, timer, meter, muted = false;
 const callIcon = `<svg viewBox="0 0 24 24"><path d="M6.6 10.8c1.4 2.8 3.8 5.1 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1C10.6 21 3 13.4 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1z"/></svg>`;
 
+let audioCtx;
+function unlockAudio() {
+  // Runs inside the click, so the browser allows sound for this call.
+  try { audioCtx = audioCtx || new AudioContext(); audioCtx.resume(); } catch {}
+  const a = $("remote");
+  a.muted = false;
+  a.play().catch(() => {});
+}
+
+function playRemote(stream) {
+  const a = $("remote");
+  a.srcObject = stream;
+  a.play().then(() => { $("soundBtn").hidden = true; })
+    .catch(() => { $("soundBtn").hidden = false; });  // autoplay blocked: ask for one tap
+}
+
 async function startCall() {
   if (pc) return;
+  unlockAudio();
   $("call").classList.add("on");
   $("callStatus").textContent = "Calling…";
   try {
@@ -262,8 +283,8 @@ async function startCall() {
   pc.addTransceiver("video", { direction: "sendrecv" });                                    // index 1: video (unused)
   pc.ontrack = (e) => {
     if (e.track.kind !== "audio") return;
-    const stream = e.streams[0] || new MediaStream([e.track]);
-    $("remote").srcObject = stream;
+    const stream = new MediaStream([e.track]);  // audio only
+    playRemote(stream);
     watchLevel(stream);
   };
   pc.onconnectionstatechange = () => {
@@ -300,7 +321,7 @@ function iceGathered(pc) {
 
 function watchLevel(stream) {
   try {
-    const ctx = new AudioContext(), an = ctx.createAnalyser();
+    const ctx = audioCtx || new AudioContext(), an = ctx.createAnalyser();
     ctx.createMediaStreamSource(stream).connect(an);
     an.fftSize = 256;
     const buf = new Uint8Array(an.frequencyBinCount);
@@ -320,7 +341,9 @@ const duration = () => {
 function endCall(reason, failed = false) {
   const talked = startedAt ? duration() : null;
   clearInterval(timer);
-  if (meter) { clearInterval(meter.id); meter.ctx.close(); meter = null; }
+  if (meter) { clearInterval(meter.id); meter = null; }
+  $("soundBtn").hidden = true;
+  $("remote").srcObject = null;
   if (pc) { const p = pc; pc = null; p.close(); }
   if (mic) { mic.getTracks().forEach((t) => t.stop()); mic = null; }
   $("ring").style.boxShadow = "";
@@ -333,6 +356,10 @@ function endCall(reason, failed = false) {
 }
 
 $("callBtn").onclick = startCall;
+$("soundBtn").onclick = () => {
+  try { audioCtx && audioCtx.resume(); } catch {}
+  $("remote").play().then(() => { $("soundBtn").hidden = true; }).catch(() => {});
+};
 $("endBtn").onclick = () => endCall();
 $("muteBtn").onclick = () => {
   if (!mic) return;
