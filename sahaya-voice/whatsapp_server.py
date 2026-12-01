@@ -27,6 +27,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import PlainTextResponse
 from loguru import logger
 from pipecat.runner.types import SmallWebRTCRunnerArguments
+from pipecat.transports.smallwebrtc.request_handler import SmallWebRTCRequest, SmallWebRTCRequestHandler
 from pipecat.transports.whatsapp.api import WhatsAppConnectCall, WhatsAppWebhookRequest
 from pipecat.transports.whatsapp.client import WhatsAppClient
 
@@ -207,9 +208,10 @@ async def _graph_post(payload: dict) -> bool:
 
 
 # ---------- channel preview (simulator) ----------
-# Runs the same message handling as real WhatsApp, without Meta.
+# Runs the same message handling and voice pipeline as real WhatsApp, without Meta.
 SIM_PREFIX = "sim-"
 _sim_outbox: dict[str, list[str]] = defaultdict(list)
+_webrtc = SmallWebRTCRequestHandler()
 
 
 @app.post("/simulator/message")
@@ -224,6 +226,22 @@ async def simulator_message(request: Request):
         msg[kind] = {"id": "simulated"}
     await _handle_message(msg)  # same path as a real WhatsApp message
     return {"replies": _sim_outbox.pop(sender, [])}
+
+
+@app.post("/simulator/call")
+async def simulator_call(request: Request):
+    data = await request.json()
+
+    async def on_connection(connection):
+        logger.info("Simulator call connected")
+        runner_args = SmallWebRTCRunnerArguments(webrtc_connection=connection, session_id=str(uuid.uuid4()))
+        runner_args.handle_sigint = False
+        _spawn(bot.bot(runner_args))  # same voice pipeline as a real WhatsApp call
+
+    answer = await _webrtc.handle_web_request(
+        SmallWebRTCRequest(sdp=data["sdp"], type=data["type"]), on_connection
+    )
+    return answer
 
 
 if __name__ == "__main__":
