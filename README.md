@@ -2,10 +2,7 @@
 
 # Sahaya — Public services, made simple.
 
-<picture>
-  <source media="(prefers-reduced-motion: reduce)" srcset="assets/sahaya-hero-static.png">
-  <img src="assets/sahaya-hero.gif" alt="Sahaya. The Sri Lankan island, an open doorway and welcoming hands, surrounded by orbiting conversation signals. Ask before you go. Leave home ready." width="100%">
-</picture>
+<img src="assets/sahaya-hero.svg" alt="Sahaya. The logo assembles inside an arched doorway: the island and its path rise, two hands close around it and three speech-bubble leaves sprout. Each letter of Sahaya is spoken out of a bubble and flies into the wordmark. Ask before you go. Leave home ready." width="100%">
 
 <p align="center">
   <img src="assets/badge-languages.svg" alt="Voice: Sinhala, Tamil and English" height="29">
@@ -198,37 +195,16 @@ Also check document-reading errors, form-field accuracy after review, readiness-
 
 ## 06 / Explore this checkout
 
-Start with this README, the [supplied logo](Sahaya_%20Hands%20guiding%20Sri%20Lankan%20access.png) and the [artwork generator](assets/_build/readme_brand.py). Earlier concept drafts remain in [root 1.md](root%201.md) and [root 2.md](root%202.md), under the former HelaGov name.
+This repository currently holds the project README and its artwork.
 
 ```text
-HelaGov/
-├── README.md                       Project story, scope and architecture
-├── Sahaya_ Hands guiding ...png     Supplied Sahaya brand reference
-├── HelaGov civic gateway logo.png   Earlier brand reference
-├── root 1.md / root 2.md            Earlier concept drafts
+Sahaya/
+├── README.md                Project story, scope and architecture
 └── assets/
-    ├── sahaya-hero.gif              Animated introduction
-    ├── sahaya-hero-static.png       Static / reduced-motion alternative
-    ├── badge-*.svg                 Local two-part badges
-    ├── sahaya-journey.svg           Ask → prepare → visit illustration
-    └── _build/readme_brand.py       Reproducible artwork source
+    ├── sahaya-hero.svg      Animated introduction (reduced-motion aware)
+    ├── badge-*.svg          Two-part badges
+    └── sahaya-journey.svg   Ask → prepare → visit illustration
 ```
-
-<details>
-<summary><b>Rebuild the README artwork</b></summary>
-
-Use Python 3.10+ with `fonttools`, `Pillow` and `PyMuPDF`:
-
-```bash
-python -m pip install fonttools Pillow PyMuPDF
-python assets/_build/readme_brand.py
-```
-
-The builder uses the supplied logo unchanged, outlines the banner text and renders a six-second GIF. It defaults to Georgia Bold and Segoe UI on Windows. Elsewhere, set `SAHAYA_SERIF_FONT` and `SAHAYA_SANS_FONT` to suitable local font files. Font licences apply when choosing replacements.
-
-The README selects a static image for reduced-motion viewers. A [direct static version](assets/sahaya-hero-static.png) is also available for renderers that do not honour that preference.
-
-</details>
 
 <details>
 <summary><b>Application handoff — proposed layout and configuration</b></summary>
@@ -292,5 +268,5 @@ Planned product stack: Google Gemini, Python, FastAPI, Pipecat, React and PyMuPD
 <p align="center">
   <b>Access to public services should begin with the ability to ask.</b><br>
   <sub>Sahaya · Public services, made simple.</sub><br><br>
-  <a href="#top">Back to the beginning ↑</a> · <a href="assets/sahaya-hero-static.png">View the intro without motion</a>
+  <a href="#top">Back to the beginning ↑</a>
 </p>
