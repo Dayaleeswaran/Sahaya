@@ -5,6 +5,7 @@ Messages -> chat.reply() -> sent back with the WhatsApp Cloud API
 
 Run:  python whatsapp_server.py      (listens on WHATSAPP_PORT, default 7861)
 Meta webhook callback URL:  https://<ngrok-host>/whatsapp   (subscribe to "messages" and "calls")
+Channel preview (before Meta verification):  http://localhost:7861/simulator
 """
 
 import asyncio
@@ -15,6 +16,7 @@ import sys
 import uuid
 from collections import defaultdict, deque
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 for _stream in (sys.stdout, sys.stderr):
     if hasattr(_stream, "reconfigure"):
@@ -24,7 +26,8 @@ import aiohttp
 import uvicorn
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import PlainTextResponse
+from fastapi.responses import FileResponse, PlainTextResponse
+from fastapi.staticfiles import StaticFiles
 from loguru import logger
 from pipecat.runner.types import SmallWebRTCRunnerArguments
 from pipecat.transports.smallwebrtc.request_handler import SmallWebRTCRequest, SmallWebRTCRequestHandler
@@ -210,8 +213,16 @@ async def _graph_post(payload: dict) -> bool:
 # ---------- channel preview (simulator) ----------
 # Runs the same message handling and voice pipeline as real WhatsApp, without Meta.
 SIM_PREFIX = "sim-"
+STATIC_DIR = Path(__file__).parent / "static"
+SIMULATOR_PAGE = STATIC_DIR / "simulator.html"
 _sim_outbox: dict[str, list[str]] = defaultdict(list)
 _webrtc = SmallWebRTCRequestHandler()
+app.mount("/simulator/static", StaticFiles(directory=STATIC_DIR), name="simulator-static")
+
+
+@app.get("/simulator")
+async def simulator_page():
+    return FileResponse(SIMULATOR_PAGE)
 
 
 @app.post("/simulator/message")
