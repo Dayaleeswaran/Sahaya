@@ -56,3 +56,18 @@ SAMPLE_RECORDS = {
     },
 }
 
+
+def search_gov_kb(query: str, lang: str = "en") -> dict:
+    """Find the approved service record that matches a citizen's question.
+
+    Plain function so the chat side (Habi) can import and reuse it.
+    """
+    q = query.lower()
+    for key, record in SAMPLE_RECORDS.items():
+        if any(k.lower() in q for k in record["keywords"]):
+            return {"found": True, "record_id": key, **{k: v for k, v in record.items() if k != "keywords"}}
+    return {
+        "found": False,
+        "message": "No approved record for this question. Refer the caller to their Divisional Secretariat.",
+    }
+
