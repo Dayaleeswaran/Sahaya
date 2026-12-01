@@ -7,6 +7,7 @@ import os
 
 from dotenv import load_dotenv
 from loguru import logger
+from pipecat.frames.frames import LLMRunFrame
 from pipecat.pipeline.pipeline import Pipeline
 from pipecat.pipeline.runner import PipelineRunner
 from pipecat.pipeline.task import PipelineParams, PipelineTask
@@ -75,6 +76,16 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
     )
 
     task = PipelineTask(pipeline, params=PipelineParams(enable_metrics=True))
+
+    @transport.event_handler("on_client_connected")
+    async def on_client_connected(transport, client):
+        logger.info("Caller connected")
+        await task.queue_frames([LLMRunFrame()])
+
+    @transport.event_handler("on_client_disconnected")
+    async def on_client_disconnected(transport, client):
+        logger.info("Caller disconnected")
+        await task.cancel()
 
     runner = PipelineRunner(handle_sigint=runner_args.handle_sigint)
     await runner.run(task)
