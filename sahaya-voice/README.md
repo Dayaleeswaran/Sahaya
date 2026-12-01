@@ -41,6 +41,14 @@ One WhatsApp number, one webhook (`whatsapp_server.py`, port 7861):
 | `whatsapp_server.py` | Meta webhook: verifies signatures, routes messages → chat, calls → voice bot |
 | `chat.py` | WhatsApp text agent; test locally with `python chat.py "mage NIC eka nathi una"` |
 
+### Channel preview (simulator) — before Meta verification
+```powershell
+.venv\Scripts\python whatsapp_server.py          # then open http://localhost:7861/simulator
+```
+A phone-style chat page that runs the **same** message handling (`_handle_message` → `chat.reply` → `search_gov_kb`)
+and the **same** voice pipeline (`bot.bot`) as real WhatsApp. Type or tap a sample chip to chat, 📷 to send a "photo",
+📞 to talk. It is labelled as a simulator and is not connected to WhatsApp.
+
 One-time setup (developers.facebook.com):
 1. Create an app (use case: WhatsApp / "Connect with customers through WhatsApp"); WhatsApp → API Setup gives a
    **test number**, **Phone number ID** and a **temporary access token** (expires in 24 h). Add your own WhatsApp number as a recipient.
