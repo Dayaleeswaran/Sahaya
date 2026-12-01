@@ -1,7 +1,12 @@
 """Sahaya WhatsApp text chat: Gemini + the same search_gov_kb tool the voice bot uses.
+
+Local test:  python chat.py "mage NIC eka nathi una, mokada karanna one?"
 """
 
+import asyncio
+import logging
 import os
+import sys
 from collections import defaultdict, deque
 
 from dotenv import load_dotenv
@@ -13,6 +18,8 @@ from prompt import CHAT_INSTRUCTION
 from tools import search_gov_kb
 
 load_dotenv(override=True)
+# We keep our own per-user history, so the SDK's "use Chat for AFC" advice doesn't apply.
+logging.getLogger("google_genai.models").setLevel(logging.ERROR)
 
 MAX_TURNS = 10  # remembered user+assistant pairs per WhatsApp user
 FALLBACK_REPLY = (
@@ -60,3 +67,9 @@ async def reply(user_id: str, text: str) -> str:
     history.append(types.Content(role="model", parts=[types.Part(text=answer)]))
     return answer
 
+
+if __name__ == "__main__":
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(encoding="utf-8", errors="replace")
+    question = " ".join(sys.argv[1:]) or "I lost my NIC. What should I do?"
+    print(asyncio.run(reply("cli-test", question)))
