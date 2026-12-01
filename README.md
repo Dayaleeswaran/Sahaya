@@ -58,10 +58,43 @@
 
 ## 1. Overview
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/overview-dark.svg">
-  <img alt="Sahaya at a glance: a voice-first, trilingual Gemini agent that elderly and non-tech-savvy citizens can simply call to get government services right on the first trip. Track 1: Government Digitalisation. Team: Daya, Habi, Paul, Sasi. First built for DevFest 2026: Build something real with Google AI. Repository: github.com/Dayaleeswaran/Sahaya." src="assets/overview-light.svg" width="100%">
-</picture>
+<table>
+  <thead>
+    <tr>
+      <th align="left" width="30%">📌 Item</th>
+      <th align="left">Details</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td colspan="2"><sub><b>WHAT IT IS</b></sub></td></tr>
+    <tr>
+      <td>🏷️ <b>Project name</b></td>
+      <td><b>Sahaya</b></td>
+    </tr>
+    <tr>
+      <td>💡 <b>One-line pitch</b></td>
+      <td>A voice-first, trilingual Gemini agent that elderly and non-tech-savvy citizens can simply <b><i>call</i></b> to get government services right on the first trip.</td>
+    </tr>
+    <tr><td colspan="2"><sub><b>WHERE IT COMES FROM</b></sub></td></tr>
+    <tr>
+      <td>🎯 <b>Track</b></td>
+      <td>Track 1: Government Digitalisation</td>
+    </tr>
+    <tr>
+      <td>🚀 <b>Origin</b></td>
+      <td>First built for DevFest 2026: <i>Build something real with Google AI</i></td>
+    </tr>
+    <tr><td colspan="2"><sub><b>WHO BUILDS IT</b></sub></td></tr>
+    <tr>
+      <td>👥 <b>Team</b></td>
+      <td>Daya · Habi · Paul · Sasi</td>
+    </tr>
+    <tr>
+      <td>💻 <b>Repository</b></td>
+      <td><a href="https://github.com/Dayaleeswaran/Sahaya">github.com/Dayaleeswaran/Sahaya</a></td>
+    </tr>
+  </tbody>
+</table>
 
 <p align="right"><sub><a href="#top">↑ back to top</a></sub></p>
 

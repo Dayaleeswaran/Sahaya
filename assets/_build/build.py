@@ -800,7 +800,7 @@ def footer(p: P):
 # ═════════════════════════════ main ═════════════════════════════
 if __name__ == "__main__":
     builders = {"hero": hero, "channels": channels, "gap": gap, "journey": journey,
-                "languages": languages, "overview": overview, "divider": divider, "footer": footer}
+                "languages": languages, "divider": divider, "footer": footer}
     for name, fn in builders.items():
         for pal in (DARK, LIGHT):
             path = os.path.join(OUT, f"{name}-{pal.name}.svg")
