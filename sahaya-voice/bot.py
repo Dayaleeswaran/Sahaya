@@ -24,6 +24,7 @@ from pipecat.runner.utils import create_transport
 from pipecat.services.google.gemini_live.llm import GeminiLiveLLMService
 from pipecat.services.google.gemini_live.vertex.llm import GeminiLiveVertexLLMService
 from pipecat.transports.base_transport import BaseTransport, TransportParams
+from pipecat.transports.websocket.fastapi import FastAPIWebsocketParams
 
 from prompt import GREETING_TRIGGER, SYSTEM_INSTRUCTION
 from tools import TOOLS
@@ -101,7 +102,10 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
 async def bot(runner_args: RunnerArguments):
     """Entry point used by the Pipecat development runner."""
     transport_params = {
+        # Browser call (http://localhost:7860)
         "webrtc": lambda: TransportParams(audio_in_enabled=True, audio_out_enabled=True),
+        # Phone call through Twilio Media Streams (serializer is set by the runner)
+        "twilio": lambda: FastAPIWebsocketParams(audio_in_enabled=True, audio_out_enabled=True),
     }
     transport = await create_transport(runner_args, transport_params)
     await run_bot(transport, runner_args)
