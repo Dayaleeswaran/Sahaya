@@ -1,5 +1,6 @@
 """Sahaya on WhatsApp: one webhook for both calls and text chat.
 
+Messages -> chat.reply() -> sent back with the WhatsApp Cloud API
 
 Run:  python whatsapp_server.py      (listens on WHATSAPP_PORT, default 7861)
 Meta webhook callback URL:  https://<ngrok-host>/whatsapp   (subscribe to "messages" and "calls")
@@ -23,6 +24,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import PlainTextResponse
 from loguru import logger
 
+import chat
 
 load_dotenv(override=True)
 
@@ -87,9 +89,49 @@ async def whatsapp_webhook(request: Request):
     for entry in body.get("entry", []):
         for change in entry.get("changes", []):
             field, value = change.get("field"), change.get("value", {})
-            logger.info(f"Received WhatsApp {field} event")
+            if field == "messages":
+                for msg in value.get("messages", []):
+                    asyncio.create_task(_handle_message(msg))
     # Answer Meta quickly; the work continues in the background tasks above.
     return {"status": "ok"}
+
+
+async def _handle_message(msg: dict):
+    msg_id, sender, kind = msg.get("id"), msg.get("from"), msg.get("type")
+    if not sender:
+        return
+
+    await _graph_post({"messaging_product": "whatsapp", "status": "read", "message_id": msg_id})
+
+    if kind != "text":
+        return
+    text = msg.get("text", {}).get("body", "")
+    logger.info(f"Message from …{sender[-4:]}: {len(text)} chars")
+    answer = await chat.reply(sender, text)
+
+    await _graph_post({
+        "messaging_product": "whatsapp",
+        "recipient_type": "individual",
+        "to": sender,
+        "type": "text",
+        "text": {"preview_url": False, "body": answer[:4096]},
+    })
+
+
+async def _graph_post(payload: dict) -> bool:
+    url = f"{GRAPH_URL}/{PHONE_NUMBER_ID}/messages"
+    try:
+        async with state["session"].post(
+            url, json=payload, headers={"Authorization": f"Bearer {TOKEN}"}
+        ) as resp:
+            if resp.status >= 400:
+                detail = await resp.text()
+                logger.error(f"WhatsApp API error {resp.status}: {detail[:300]}")
+                return False
+            return True
+    except Exception as e:
+        logger.error(f"WhatsApp API request failed: {e}")
+        return False
 
 
 if __name__ == "__main__":
