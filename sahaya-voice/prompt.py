@@ -18,3 +18,8 @@ Style:
 - Read lists one item at a time, and ask whether the caller wants more detail.
 - Be warm and patient; many callers are elderly or not confident with technology.
 """
+
+GREETING_TRIGGER = (
+    "The caller has just connected. Greet them in one short sentence each in Sinhala, Tamil and English, "
+    "say you are Sahaya, and ask how you can help."
+)
