@@ -4,6 +4,12 @@ Run:  python bot.py      then open http://localhost:7860 and click Connect.
 """
 
 import os
+import sys
+
+# Windows consoles default to cp1252; Sinhala/Tamil text and Pipecat's banner need UTF-8.
+for _stream in (sys.stdout, sys.stderr):
+    if hasattr(_stream, "reconfigure"):
+        _stream.reconfigure(encoding="utf-8", errors="replace")
 
 from dotenv import load_dotenv
 from loguru import logger
