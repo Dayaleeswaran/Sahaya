@@ -1,5 +1,6 @@
 """Sahaya on WhatsApp: one webhook for both calls and text chat.
 
+Calls    -> Pipecat WhatsAppClient -> the same voice bot as the web call (bot.py)
 Messages -> chat.reply() -> sent back with the WhatsApp Cloud API
 
 Run:  python whatsapp_server.py      (listens on WHATSAPP_PORT, default 7861)
@@ -11,6 +12,7 @@ import hashlib
 import hmac
 import os
 import sys
+import uuid
 from contextlib import asynccontextmanager
 
 for _stream in (sys.stdout, sys.stderr):
@@ -23,7 +25,11 @@ from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import PlainTextResponse
 from loguru import logger
+from pipecat.runner.types import SmallWebRTCRunnerArguments
+from pipecat.transports.whatsapp.api import WhatsAppConnectCall, WhatsAppWebhookRequest
+from pipecat.transports.whatsapp.client import WhatsAppClient
 
+import bot
 import chat
 
 load_dotenv(override=True)
@@ -50,8 +56,13 @@ async def lifespan(app: FastAPI):
 
     async with aiohttp.ClientSession() as session:
         state["session"] = session
+        # Signature is checked once in whatsapp_webhook(), so the client doesn't need the secret.
+        state["calls"] = WhatsAppClient(whatsapp_token=TOKEN, phone_number_id=PHONE_NUMBER_ID, session=session)
         logger.info("Sahaya WhatsApp server ready")
-        yield
+        try:
+            yield
+        finally:
+            await state["calls"].terminate_all_calls()
 
 
 app = FastAPI(lifespan=lifespan)
@@ -89,11 +100,35 @@ async def whatsapp_webhook(request: Request):
     for entry in body.get("entry", []):
         for change in entry.get("changes", []):
             field, value = change.get("field"), change.get("value", {})
-            if field == "messages":
+            if field == "calls":
+                one = {"object": body["object"], "entry": [{**entry, "changes": [change]}]}
+                asyncio.create_task(_handle_calls(one))
+            elif field == "messages":
                 for msg in value.get("messages", []):
                     asyncio.create_task(_handle_message(msg))
     # Answer Meta quickly; the work continues in the background tasks above.
     return {"status": "ok"}
+
+
+async def _handle_calls(payload: dict):
+    try:
+        request = WhatsAppWebhookRequest.model_validate(payload)
+    except Exception as e:
+        logger.warning(f"Call event not understood: {e}")
+        return
+
+    async def on_connected(connection, call: WhatsAppConnectCall):
+        logger.info(f"WhatsApp call connected (call {call.id})")
+        runner_args = SmallWebRTCRunnerArguments(
+            webrtc_connection=connection, session_id=str(uuid.uuid4()), body=call
+        )
+        runner_args.handle_sigint = False
+        await bot.bot(runner_args)  # same pipeline as the web call
+
+    try:
+        await state["calls"].handle_webhook_request(request, on_connected)
+    except Exception as e:
+        logger.error(f"WhatsApp call handling failed: {e}")
 
 
 async def _handle_message(msg: dict):
