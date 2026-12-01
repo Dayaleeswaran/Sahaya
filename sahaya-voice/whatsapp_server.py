@@ -13,6 +13,7 @@ import hmac
 import os
 import sys
 import uuid
+from collections import deque
 from contextlib import asynccontextmanager
 
 for _stream in (sys.stdout, sys.stderr):
@@ -40,7 +41,22 @@ APP_SECRET = os.getenv("WHATSAPP_APP_SECRET", "")
 VERIFY_TOKEN = os.getenv("WHATSAPP_WEBHOOK_VERIFICATION_TOKEN", "")
 GRAPH_URL = f"https://graph.facebook.com/{os.getenv('WHATSAPP_API_VERSION', 'v25.0')}"
 
+NON_TEXT_REPLY = (
+    "Please type your question, or tap the call button in this chat to talk to Sahaya.\n"
+    "කරුණාකර ඔබේ ප්‍රශ්නය ටයිප් කරන්න, නැතහොත් කතා කිරීමට call බොත්තම ඔබන්න.\n"
+    "உங்கள் கேள்வியை தட்டச்சு செய்யவும், அல்லது பேச call பொத்தானை அழுத்தவும்."
+)
+
 state: dict = {}
+_seen_message_ids: deque = deque(maxlen=500)
+_tasks: set[asyncio.Task] = set()
+
+
+def _spawn(coro):
+    """Run work after replying 200 to Meta, keeping a reference so the task isn't garbage-collected."""
+    task = asyncio.create_task(coro)
+    _tasks.add(task)
+    task.add_done_callback(_tasks.discard)
 
 
 @asynccontextmanager
@@ -102,10 +118,12 @@ async def whatsapp_webhook(request: Request):
             field, value = change.get("field"), change.get("value", {})
             if field == "calls":
                 one = {"object": body["object"], "entry": [{**entry, "changes": [change]}]}
-                asyncio.create_task(_handle_calls(one))
+                _spawn(_handle_calls(one))
             elif field == "messages":
                 for msg in value.get("messages", []):
-                    asyncio.create_task(_handle_message(msg))
+                    _spawn(_handle_message(msg))
+                for status in value.get("statuses", []):
+                    _log_status(status)
     # Answer Meta quickly; the work continues in the background tasks above.
     return {"status": "ok"}
 
@@ -133,16 +151,19 @@ async def _handle_calls(payload: dict):
 
 async def _handle_message(msg: dict):
     msg_id, sender, kind = msg.get("id"), msg.get("from"), msg.get("type")
-    if not sender:
-        return
+    if not sender or msg_id in _seen_message_ids:
+        return  # Meta sometimes retries the same webhook
+    _seen_message_ids.append(msg_id)
 
     await _graph_post({"messaging_product": "whatsapp", "status": "read", "message_id": msg_id})
 
-    if kind != "text":
-        return
-    text = msg.get("text", {}).get("body", "")
-    logger.info(f"Message from …{sender[-4:]}: {len(text)} chars")
-    answer = await chat.reply(sender, text)
+    if kind == "text":
+        text = msg.get("text", {}).get("body", "")
+        logger.info(f"Message from …{sender[-4:]}: {len(text)} chars")
+        answer = await chat.reply(sender, text)
+    else:
+        logger.info(f"Non-text message ({kind}) from …{sender[-4:]}")
+        answer = NON_TEXT_REPLY
 
     await _graph_post({
         "messaging_product": "whatsapp",
@@ -151,6 +172,12 @@ async def _handle_message(msg: dict):
         "type": "text",
         "text": {"preview_url": False, "body": answer[:4096]},
     })
+
+
+def _log_status(status: dict):
+    if status.get("status") == "failed":
+        for err in status.get("errors", []):
+            logger.error(f"WhatsApp delivery failed: {err.get('code')} {err.get('title')}")
 
 
 async def _graph_post(payload: dict) -> bool:
