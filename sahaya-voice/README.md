@@ -28,6 +28,35 @@ Open http://localhost:7860, click **Connect**, allow the microphone and talk.
 - Backup: set `USE_VERTEX=false` and `GOOGLE_API_KEY=<AI Studio key>` to use the free tier.
 - If the session fails to connect with a region error, try `GOOGLE_CLOUD_LOCATION=us-east4` or another Live-enabled region.
 
+## WhatsApp chat + call (Meta Cloud API + ngrok)
+
+One WhatsApp number, one webhook (`whatsapp_server.py`, port 7861):
+- **Text message** → `chat.py` (Gemini Flash + the same `search_gov_kb`) → reply in the user's language/style
+  (Sinhala, Tamil, English, Singlish, Tanglish).
+- **Call** → the same voice pipeline as the web call (`bot.py`). Calls the citizen makes are free.
+- Photo / voice note → short "please type or call" reply (documents are handled by the vision/forms work).
+
+| File | What it does |
+|---|---|
+| `whatsapp_server.py` | Meta webhook: verifies signatures, routes messages → chat, calls → voice bot |
+| `chat.py` | WhatsApp text agent; test locally with `python chat.py "mage NIC eka nathi una"` |
+
+One-time setup (developers.facebook.com):
+1. Create an app (use case: WhatsApp / "Connect with customers through WhatsApp"); WhatsApp → API Setup gives a
+   **test number**, **Phone number ID** and a **temporary access token** (expires in 24 h). Add your own WhatsApp number as a recipient.
+2. Fill `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_APP_SECRET` (App settings → Basic) in `.env`.
+   `WHATSAPP_WEBHOOK_VERIFICATION_TOKEN` is already generated.
+3. Turn **calling on** for the number (phone number → Call settings), if Meta shows it for test numbers.
+
+Each time:
+```powershell
+.venv\Scripts\python whatsapp_server.py          # WhatsApp chat + calls on port 7861
+ngrok http 7861                                   # copy the https host
+.venv\Scripts\python bot.py                       # optional: web call on port 7860
+```
+In Meta: WhatsApp → Configuration → Webhook: Callback URL `https://<ngrok-host>/whatsapp`, Verify token = the value in `.env`,
+then subscribe to the **messages** and **calls** fields. On your phone: message the test number (chat), or tap 📞 (call).
+
 ## Phone call (Twilio + ngrok) — skipped: no Twilio trial in Sri Lanka
 
 One-time setup:
