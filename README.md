@@ -195,16 +195,31 @@ Also check document-reading errors, form-field accuracy after review, readiness-
 
 ## 06 / Explore this checkout
 
-This repository currently holds the project README and its artwork.
+This repository holds the project README, its artwork and the Sahaya website prototype.
 
 ```text
 Sahaya/
-├── README.md                Project story, scope and architecture
-└── assets/
-    ├── sahaya-hero.svg      Animated introduction (reduced-motion aware)
-    ├── badge-*.svg          Two-part badges
-    └── sahaya-journey.svg   Ask → prepare → visit illustration
+├── README.md                    Project story, scope and architecture
+├── assets/
+│   ├── sahaya-hero.svg          Animated introduction (reduced-motion aware)
+│   ├── badge-*.svg              Two-part badges
+│   └── sahaya-journey.svg       Ask → prepare → visit illustration
+└── sahaya-web/                  Website prototype (React + Vite)
+    ├── src/GateIntro.jsx        Scroll-controlled entrance through the golden gate
+    ├── src/Home.jsx             Homepage revealed through the doorway
+    ├── public/frames/           Gate animation frames (doorway made transparent)
+    └── scripts/make_frames.py   Rebuilds the frames from the source video
 ```
+
+**Run the website locally**
+
+```bash
+cd sahaya-web
+npm install
+npm run dev        # http://localhost:5173
+```
+
+The source video is not stored in this repository. To rebuild the frames, place it at `Video/Camera_gliding_through_golden_gate_67c3ae6a_1080p.mp4` and run `python sahaya-web/scripts/make_frames.py` from the repository root (needs Python with `numpy`, `opencv-python-headless`, `Pillow`, and `ffmpeg` on the PATH).
 
 <details>
 <summary><b>Application handoff — proposed layout and configuration</b></summary>
