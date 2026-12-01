@@ -7,10 +7,18 @@ import os
 
 from dotenv import load_dotenv
 from loguru import logger
+from pipecat.pipeline.pipeline import Pipeline
+from pipecat.pipeline.runner import PipelineRunner
+from pipecat.pipeline.task import PipelineParams, PipelineTask
+from pipecat.processors.aggregators.llm_context import LLMContext
+from pipecat.processors.aggregators.llm_response_universal import LLMContextAggregatorPair
+from pipecat.runner.types import RunnerArguments
 from pipecat.services.google.gemini_live.llm import GeminiLiveLLMService
 from pipecat.services.google.gemini_live.vertex.llm import GeminiLiveVertexLLMService
+from pipecat.transports.base_transport import BaseTransport
 
-from prompt import SYSTEM_INSTRUCTION
+from prompt import GREETING_TRIGGER, SYSTEM_INSTRUCTION
+from tools import TOOLS
 
 load_dotenv(override=True)
 
@@ -45,3 +53,28 @@ def make_llm():
         system_instruction=SYSTEM_INSTRUCTION,
         settings=settings,
     )
+
+
+async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
+    llm = make_llm()
+
+    context = LLMContext(
+        messages=[{"role": "user", "content": GREETING_TRIGGER}],
+        tools=TOOLS,
+    )
+    aggregators = LLMContextAggregatorPair(context)
+
+    pipeline = Pipeline(
+        [
+            transport.input(),
+            aggregators.user(),
+            llm,
+            transport.output(),
+            aggregators.assistant(),
+        ]
+    )
+
+    task = PipelineTask(pipeline, params=PipelineParams(enable_metrics=True))
+
+    runner = PipelineRunner(handle_sigint=runner_args.handle_sigint)
+    await runner.run(task)
