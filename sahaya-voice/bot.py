@@ -7,6 +7,7 @@ import os
 
 from dotenv import load_dotenv
 from loguru import logger
+from pipecat.services.google.gemini_live.llm import GeminiLiveLLMService
 from pipecat.services.google.gemini_live.vertex.llm import GeminiLiveVertexLLMService
 
 from prompt import SYSTEM_INSTRUCTION
@@ -35,4 +36,12 @@ def make_llm():
             settings=settings,
         )
 
-    raise RuntimeError("AI Studio fallback not implemented yet: set USE_VERTEX=true")
+    settings = GeminiLiveLLMService.Settings(voice=voice, language=None)
+    if model:
+        settings.model = model
+    logger.info("Gemini Live via AI Studio API key (free tier)")
+    return GeminiLiveLLMService(
+        api_key=os.environ["GOOGLE_API_KEY"],
+        system_instruction=SYSTEM_INSTRUCTION,
+        settings=settings,
+    )
