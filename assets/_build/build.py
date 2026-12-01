@@ -44,7 +44,7 @@ LIGHT = P("light", "#FFFCF5", "#F1E9D8", "#12204A", "#55628A", "#C9952F", "#9E73
           "#8A1C1C", "rgba(18,32,74,.16)", "rgba(18,32,74,.045)", "#2F5DB8", "#FFFCF5")
 
 BASE_CSS = (".a{transform-box:fill-box}"
-            "@media (prefers-reduced-motion:reduce){.a,.a *{animation:none!important}}")
+            "@media (prefers-reduced-motion:reduce){*{animation:none!important}}")
 
 
 def svg_doc(w, h, title, desc, css, body):
@@ -135,199 +135,16 @@ def emblem_static(p: P, x, y, scale, col=None):
             f'<path d="{BOOK_L}" fill="{col}"/><path d="{BOOK_R}" fill="{col}"/></g>')
 
 
-# ═════════════════════════════ 1. HERO ═════════════════════════════
+# ═════════════════════════════ 1. HERO (3D) ═════════════════════════════
 def hero(p: P):
-    Wd, Hd = 1280, 480
-    EX, EY, ES = 64, 112, 0.5                     # emblem placement (top-left of traced bbox)
-    tx, ty = EX - 60 * ES, EY - 150 * ES
-    door_x, door_y = tx + DOOR_CX * ES, ty + DOOR_CY * ES
-    LOOP, START = 14, 2.3                           # letter loop seconds, first-loop delay
-    css, b = [], []
-
-    b.append(card(Wd, Hd, p))
-    b.append(f'<defs><radialGradient id="halo"><stop offset="0" stop-color="{p.gold}" stop-opacity=".22"/>'
-             f'<stop offset="1" stop-color="{p.gold}" stop-opacity="0"/></radialGradient>'
-             f'<linearGradient id="doorglow" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE6A8"/>'
-             f'<stop offset="1" stop-color="{p.gold}"/></linearGradient>'
-             f'<clipPath id="roofclip"><path d="{ROOF}"/><path d="{ENTAB}"/></clipPath>'
-             f'<clipPath id="waveclip"><rect x="444" y="268" width="560" height="48"/></clipPath></defs>')
-    b.append('<g clip-path="url(#cardclip)">')
-    b.append(f'<circle cx="{door_x}" cy="{door_y-20}" r="210" fill="url(#halo)"/>')
-
-    # call rings radiating from the doorway
-    for i in range(3):
-        b.append(f'<circle class="a ring" style="animation-delay:{START + i*1.2:.1f}s" cx="{door_x}" '
-                 f'cy="{door_y}" r="40" stroke="{p.gold}" stroke-width="1.6" opacity="0"/>')
-    css.append("@keyframes ring{0%{transform:scale(.4);opacity:0}12%{opacity:.55}100%{transform:scale(4.6);opacity:0}}"
-               ".ring{transform-origin:50% 50%;animation:ring 3.6s cubic-bezier(.2,.6,.3,1) infinite}")
-
-    # twinkles
-    pts = [(28, 60), (380, 52), (1240, 70), (1180, 140), (60, 420), (400, 440), (700, 60), (1010, 40),
-           (1250, 300), (1130, 450), (640, 455), (30, 250), (395, 240), (860, 470)]
-    for i, (x, y) in enumerate(pts):
-        b.append(f'<circle class="a tw" style="animation-delay:{(i*0.73) % 5:.2f}s" cx="{x}" cy="{y}" '
-                 f'r="{1.4 + (i % 3)*0.6:.1f}" fill="{p.gold}" opacity=".35"/>')
-    css.append("@keyframes tw{0%,100%{opacity:.12}50%{opacity:.8}}.tw{animation:tw 5s ease-in-out infinite}")
-    b.append('</g>')
-
-    # ── emblem, built piece by piece ──
-    b.append(f'<g transform="translate({tx} {ty}) scale({ES})">')
-    b.append(f'<path class="a bookL" d="{BOOK_L}" fill="{p.ink}"/>'
-             f'<path class="a bookR" d="{BOOK_R}" fill="{p.ink}"/>')
-    b.append(f'<rect class="a glow" x="318" y="488" width="108" height="112" fill="url(#doorglow)"/>')
-    b.append(f'<path class="a colL" d="{COL_L}" fill="{p.ink}"/>'
-             f'<path class="a colM" d="{MIDDLE}" fill="{p.ink}" fill-rule="evenodd"/>'
-             f'<path class="a colR" d="{COL_R}" fill="{p.ink}"/>')
-    b.append(f'<path class="a doorL" d="{DOOR_L}" fill="{p.maroon}"/>'
-             f'<path class="a doorR" d="{DOOR_R}" fill="{p.maroon}"/>')
-    b.append(f'<g class="a roof"><path d="{ROOF}" fill="{p.gold}"/><path d="{ENTAB}" fill="{p.gold2}"/>'
-             f'<g clip-path="url(#roofclip)"><rect class="a shine" x="40" y="130" width="70" height="200" '
-             f'fill="#fff" opacity="0"/></g></g>')
-    b.append('</g>')
-    ease_pop = "cubic-bezier(.34,1.56,.64,1)"
-    css.append(
-        "@keyframes pageL{from{transform:scaleX(0)}to{transform:scaleX(1)}}"
-        ".bookL{transform-origin:100% 100%;animation:pageL .8s cubic-bezier(.2,.8,.2,1) .1s both}"
-        ".bookR{transform-origin:0% 100%;animation:pageL .8s cubic-bezier(.2,.8,.2,1) .1s both}"
-        "@keyframes rise{0%{transform:scaleY(0)}100%{transform:scaleY(1)}}"
-        f".colL,.colM,.colR{{transform-origin:50% 100%;animation:rise .75s {ease_pop} both}}"
-        ".colL{animation-delay:.55s}.colM{animation-delay:.75s}.colR{animation-delay:.95s}"
-        "@keyframes drop{0%{transform:translateY(-260px);opacity:0}60%{transform:translateY(14px);opacity:1}"
-        "80%{transform:translateY(-5px)}100%{transform:translateY(0);opacity:1}}"
-        ".roof{animation:drop .9s cubic-bezier(.3,.7,.3,1) 1.35s both}"
-        "@keyframes shine{0%,70%{transform:translateX(0) skewX(-22deg);opacity:0}72%{opacity:.45}"
-        "92%{transform:translateX(640px) skewX(-22deg);opacity:.45}93%,100%{opacity:0}}"
-        ".shine{animation:shine 6s ease-in-out 2.4s infinite}"
-        # doors open, letters walk out; at the end of each loop they walk back in and the doors close
-        "@keyframes doorL{0%{transform:scaleX(1.66)}3%,95%{transform:scaleX(1)}99%,100%{transform:scaleX(1.66)}}"
-        f".doorL{{transform-origin:0% 50%;animation:doorL {LOOP}s ease-in-out {START}s infinite both}}"
-        f".doorR{{transform-origin:100% 50%;animation:doorL {LOOP}s ease-in-out {START}s infinite both}}"
-        "@keyframes glow{0%{opacity:.1}3%,95%{opacity:1}99%,100%{opacity:.1}}"
-        f".glow{{animation:glow {LOOP}s ease-in-out {START}s infinite both}}"
-    )
-
-    # ── chip ──
-    c, _ = chip(444, 84, "TRACK 1 · GOVERNMENT DIGITALISATION", p, cls="a fadeup")
-    b.append(c)
-    css.append("@keyframes fadeup{from{transform:translateY(10px);opacity:0}to{transform:translateY(0);opacity:1}}"
-               ".fadeup{animation:fadeup .8s ease-out 1.9s both}")
-
-    # ── Sahaya: letters walk out of the government doorway ──
-    SIZE, BX, BY = 140, 440, 252
-    gs, _ = glyphs("Sahaya", SIZE, 800)
-    arcs = [150, 110, 190, 130, 170, 120, 160]
-    spins = [-28, 24, -16, 34, -24, 18, -32]
-    b.append(f'<g transform="translate({BX} {BY})">')
-    for i, g in enumerate(gs):
-        fill = p.gold if i == 0 else p.ink
-        b.append(f'<path class="a L L{i}" d="{g["d"]}" fill="{fill}"/>')
-        cx, cy = BX + g["x"] + g["adv"] / 2, BY - SIZE * 0.36
-        dx, dy = door_x - cx, door_y - cy
-        a, r, arc, sp = 3 + i * 2.2, 82 + i * 1.6, arcs[i], spins[i]
-
-        def tf(x, y, rot, sx, sy):
-            return f"transform:translate({x:.1f}px,{y:.1f}px) rotate({rot}deg) scale({sx},{sy})"
-        css.append(
-            f"@keyframes L{i}{{0%,{a}%{{{tf(dx, dy, 0, .06, .06)};opacity:0}}"
-            f"{a+1:.1f}%{{opacity:1}}"
-            f"{a+4:.1f}%{{{tf(dx*.42, dy*.42-arc, sp, .72, .72)}}}"
-            f"{a+7:.1f}%{{{tf(0, 0, 0, 1.16, .82)}}}"
-            f"{a+8.6:.1f}%{{{tf(0, -12, 0, .94, 1.07)}}}"
-            f"{a+10:.1f}%,{r:.1f}%{{{tf(0, 0, 0, 1, 1)};opacity:1}}"
-            f"{r+2.5:.1f}%{{{tf(dx*.6, dy*.6-arc*.35, -sp, .42, .42)};opacity:1}}"
-            f"{r+4:.1f}%,100%{{{tf(dx, dy, 0, .05, .05)};opacity:0}}}}"
-            f".L{i}{{animation:L{i} {LOOP}s ease-in-out {START}s infinite both}}")
-    b.append('</g>')
-    css.append(".L{transform-origin:50% 100%}")
-
-    # ── voice wave that becomes the tagline ──
-    tg, tgw = glyphs("PUBLIC SERVICES, MADE SIMPLE", 19, 600, 5.6)
-    wave = ["M404 292"]
-    for k in range(0, 640, 4):
-        x = 404 + k
-        env = math.sin(math.pi * min(max((x - 444) / tgw, 0), 1)) ** 1.2
-        wave.append(f"L{x} {292 - 13*env*math.sin(k/40*2*math.pi):.1f}")
-    b.append(f'<g clip-path="url(#waveclip)"><g class="a wv" opacity="0"><path class="a wvi" d="{" ".join(wave)}" '
-             f'stroke="{p.gold}" stroke-width="2.2" stroke-linecap="round"/></g></g>')
-    css.append(
-        "@keyframes wv{0%,13%{opacity:0;transform:scaleY(.1)}16%,21%{opacity:.95;transform:scaleY(1)}"
-        "26%,100%{opacity:0;transform:scaleY(0)}}"
-        f".wv{{transform-origin:50% 50%;animation:wv {LOOP}s ease-in-out {START}s infinite both}}"
-        "@keyframes wvi{from{transform:translateX(0)}to{transform:translateX(-40px)}}"
-        ".wvi{animation:wvi .5s linear infinite}")
-    b.append('<g transform="translate(446 300)">')
-    for i, g in enumerate(tg):
-        if g["d"]:
-            b.append(f'<path class="a tg" style="animation-delay:{START + i*0.035:.3f}s" d="{g["d"]}" fill="{p.ink}"/>')
-    b.append('</g>')
-    css.append(
-        "@keyframes tg{0%,21%{transform:translateY(0);opacity:0}23%{transform:translateY(-16px);opacity:1}"
-        "25%{transform:translateY(11px)}27%{transform:translateY(-6px)}29%{transform:translateY(3px)}"
-        "31%,93%{transform:translateY(0);opacity:1}97%,100%{transform:translateY(0);opacity:0}}"
-        f".tg{{animation:tg {LOOP}s ease-in-out infinite both}}")
-
-    # ── trilingual greeting ticker ──
-    greet = [("ආයුබෝවන්", 0), ("வணக்கம்", 1), ("Hello", 2)]
-    gw = max(W(t, 19, 600) for t, _ in greet)
-    px, py, pw = 444, 330, gw + 64
-    b.append(f'<g class="a fadeup2"><rect x="{px}" y="{py}" width="{pw:.0f}" height="40" rx="20" fill="{p.surface}" '
-             f'stroke="{p.line}"/>'
-             f'<circle cx="{px+20}" cy="{py+20}" r="4.5" fill="{p.gold}"/>'
-             f'<circle class="a ping" cx="{px+20}" cy="{py+20}" r="4.5" stroke="{p.gold}" stroke-width="1.5"/>')
-    b.append(f'<clipPath id="gclip"><rect x="{px+30}" y="{py+2}" width="{pw-34:.0f}" height="36"/></clipPath>'
-             f'<g clip-path="url(#gclip)">')
-    for t, k in greet:
-        b.append(f'<g class="a gr" style="animation-delay:{k*3}s" opacity="{1 if k == 2 else 0}">'
-                 + T(t, px + 36 + gw / 2, py + 27, 19, 600, p.ink, anchor="middle") + '</g>')
-    b.append('</g>')
-    b.append(T("Just call and ask, in Sinhala, Tamil or English.", px + pw + 18, py + 26, 16.5, 500, p.muted)
-             + '</g>')
-    css.append(
-        "@keyframes gr{0%{transform:translateY(16px);opacity:0}5%,28%{transform:translateY(0);opacity:1}"
-        "33%,100%{transform:translateY(-16px);opacity:0}}.gr{animation:gr 9s ease-in-out infinite both}"
-        "@keyframes ping{from{transform:scale(1);opacity:.9}to{transform:scale(3.2);opacity:0}}"
-        ".ping{transform-origin:50% 50%;animation:ping 1.6s ease-out infinite}"
-        ".fadeup2{animation:fadeup .8s ease-out 2.2s both}")
-
-    # ── flow row ──
-    b.append(f'<path class="a rule" d="M444 392H1226" stroke="{p.line}"/>')
-    css.append("@keyframes rule{from{transform:scaleX(0)}to{transform:scaleX(1)}}"
-               ".rule{transform-origin:0 50%;animation:rule 1s ease-out 2.4s both}")
-    x, y = 444, 428
-    parts = ["CALL", "CHAT", "SHOW A DOCUMENT"]
-    row = ['<g class="a fadeup3">']
-    for i, t in enumerate(parts):
-        row.append(T(t, x, y, 11.5, 700, p.ink, tracking=2.4))
-        x += W(t, 11.5, 700, 2.4)
-        if i < 2:
-            row.append(f'<circle cx="{x+14}" cy="{y-4}" r="2.2" fill="{p.gold}"/>')
-            x += 28
-    ax0, ax1 = x + 22, x + 150
-    row.append(f'<path d="M{ax0} {y-4}H{ax1}" stroke="{p.line}" stroke-width="1.5"/>'
-               f'<path class="a flow" d="M{ax0} {y-4}H{ax1}" stroke="{p.gold}" stroke-width="1.5" stroke-dasharray="6 8"/>'
-               f'<path d="M{ax1-7} {y-9}l7 5-7 5" stroke="{p.gold}" stroke-width="1.6" stroke-linecap="round" '
-               f'stroke-linejoin="round"/>')
-    row.append(f'<circle r="3.5" fill="{p.gold}"><animateMotion dur="2.2s" repeatCount="indefinite" '
-               f'path="M{ax0} {y-4}H{ax1}"/></circle>')
-    x = ax1 + 18
-    row.append(T("ONE OFFICE TRIP", x, y, 11.5, 800, p.gold, tracking=2.4))
-    x += W("ONE OFFICE TRIP", 11.5, 800, 2.4) + 10
-    row.append(f'<path class="a tick" d="M{x} {y-5}l4 4 8-9" stroke="{p.gold}" stroke-width="2.2" '
-               f'stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="20" />')
-    row.append('</g>')
-    b.extend(row)
-    css.append(".fadeup3{animation:fadeup .8s ease-out 2.5s both}"
-               "@keyframes flow{to{stroke-dashoffset:-28}}.flow{animation:flow 1s linear infinite}"
-               "@keyframes tick{0%,30%{stroke-dashoffset:20}45%,100%{stroke-dashoffset:0}}"
-               ".tick{animation:tick 4s ease-out 2.6s infinite both}")
-
-    b.append(T("A TRILINGUAL GEMINI ASSISTANT FOR SRI LANKAN GOVERNMENT SERVICES", 1236, 462, 9, 600, p.muted,
-               anchor="end", tracking=2.2))
-
-    return svg_doc(Wd, Hd, "Sahaya: public services, made simple",
-                   "Animated Sahaya logo. The pillars rise from an open book, the roof settles, the doors open "
-                   "and the letters of Sahaya walk out of the doorway. Tagline: Public services, made simple.",
-                   "".join(css), "".join(b))
+    import hero3d
+    shapes = dict(ROOF=ROOF, ENTAB=ENTAB, COL_L=COL_L, COL_R=COL_R, MIDDLE=MIDDLE,
+                  DOOR_L=DOOR_L, DOOR_R=DOOR_R, BOOK_L=BOOK_L, BOOK_R=BOOK_R)
+    css, body = hero3d.build(p, card, chip, T, W, shapes)
+    return svg_doc(1280, 480, "Sahaya: public services, made simple",
+                   "A 3D Sahaya emblem assembles from slices and slowly turns above a moving perspective floor, "
+                   "with glowing dots orbiting it. The extruded 3D letters of Sahaya stand up one by one. "
+                   "Tagline: Public services, made simple.", css, body)
 
 
 # ═════════════════════════════ 2. CHANNELS ═════════════════════════════
