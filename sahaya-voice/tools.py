@@ -63,9 +63,13 @@ SAMPLE_RECORDS = {
 
 
 def search_gov_kb(query: str, lang: str = "en") -> dict:
-    """Find the approved service record that matches a citizen's question.
+    """Find the approved Sri Lankan government service record (steps, documents, office, source) for a question.
 
-    Plain function so the chat side (Habi) can import and reuse it.
+    Always call this before stating any requirement. Shared by voice and WhatsApp chat.
+
+    Args:
+        query: The citizen's need in short English, e.g. "lost NIC replacement".
+        lang: Language the citizen is using: "si" (Sinhala), "ta" (Tamil) or "en" (English).
     """
     q = query.lower()
     for key, record in SAMPLE_RECORDS.items():
