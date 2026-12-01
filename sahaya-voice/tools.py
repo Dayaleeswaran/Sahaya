@@ -5,6 +5,11 @@ officer-approved records from the knowledge base (Sasi) before any real use.
 Do not treat these steps or documents as official requirements.
 """
 
+from loguru import logger
+from pipecat.adapters.llm.schemas.function_schema import FunctionSchema
+from pipecat.adapters.llm.schemas.tools_schema import ToolsSchema
+from pipecat.services.llm_service import FunctionCallParams
+
 SAMPLE_RECORDS = {
     "nic_replacement": {
         "service": "Replace a lost National Identity Card (NIC)",
@@ -71,3 +76,34 @@ def search_gov_kb(query: str, lang: str = "en") -> dict:
         "message": "No approved record for this question. Refer the caller to their Divisional Secretariat.",
     }
 
+
+async def _search_gov_kb_handler(params: FunctionCallParams):
+    query = params.arguments.get("query", "")
+    lang = params.arguments.get("lang", "en")
+    result = search_gov_kb(query, lang)
+    logger.info(f"search_gov_kb(query={query!r}, lang={lang!r}) -> found={result['found']}")
+    await params.result_callback(result)
+
+
+search_gov_kb_schema = FunctionSchema(
+    name="search_gov_kb",
+    description=(
+        "Look up the approved Sri Lankan government service record (steps, documents, office, source) "
+        "for the caller's question. Always call this before stating any requirement."
+    ),
+    properties={
+        "query": {
+            "type": "string",
+            "description": "The caller's need in short English, e.g. 'lost NIC replacement'.",
+        },
+        "lang": {
+            "type": "string",
+            "enum": ["si", "ta", "en"],
+            "description": "Language the caller is speaking: si=Sinhala, ta=Tamil, en=English.",
+        },
+    },
+    required=["query", "lang"],
+    handler=_search_gov_kb_handler,
+)
+
+TOOLS = ToolsSchema(standard_tools=[search_gov_kb_schema])
