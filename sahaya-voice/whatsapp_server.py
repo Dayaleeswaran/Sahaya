@@ -13,7 +13,7 @@ import hmac
 import os
 import sys
 import uuid
-from collections import deque
+from collections import defaultdict, deque
 from contextlib import asynccontextmanager
 
 for _stream in (sys.stdout, sys.stderr):
@@ -155,7 +155,8 @@ async def _handle_message(msg: dict):
         return  # Meta sometimes retries the same webhook
     _seen_message_ids.append(msg_id)
 
-    await _graph_post({"messaging_product": "whatsapp", "status": "read", "message_id": msg_id})
+    if not sender.startswith(SIM_PREFIX):
+        await _graph_post({"messaging_product": "whatsapp", "status": "read", "message_id": msg_id})
 
     if kind == "text":
         text = msg.get("text", {}).get("body", "")
@@ -165,13 +166,22 @@ async def _handle_message(msg: dict):
         logger.info(f"Non-text message ({kind}) from …{sender[-4:]}")
         answer = NON_TEXT_REPLY
 
-    await _graph_post({
+    await _send({
         "messaging_product": "whatsapp",
         "recipient_type": "individual",
         "to": sender,
         "type": "text",
         "text": {"preview_url": False, "body": answer[:4096]},
     })
+
+
+async def _send(payload: dict):
+    """Deliver a reply: simulator users get it on the preview page, real users through WhatsApp."""
+    to = payload["to"]
+    if to.startswith(SIM_PREFIX):
+        _sim_outbox[to].append(payload["text"]["body"])
+    else:
+        await _graph_post(payload)
 
 
 def _log_status(status: dict):
@@ -194,6 +204,26 @@ async def _graph_post(payload: dict) -> bool:
     except Exception as e:
         logger.error(f"WhatsApp API request failed: {e}")
         return False
+
+
+# ---------- channel preview (simulator) ----------
+# Runs the same message handling as real WhatsApp, without Meta.
+SIM_PREFIX = "sim-"
+_sim_outbox: dict[str, list[str]] = defaultdict(list)
+
+
+@app.post("/simulator/message")
+async def simulator_message(request: Request):
+    data = await request.json()
+    sender = SIM_PREFIX + str(data.get("session", "demo"))[:40]
+    kind = data.get("type", "text")
+    msg = {"from": sender, "id": f"sim-{uuid.uuid4()}", "type": kind}
+    if kind == "text":
+        msg["text"] = {"body": str(data.get("text", ""))[:2000]}
+    else:
+        msg[kind] = {"id": "simulated"}
+    await _handle_message(msg)  # same path as a real WhatsApp message
+    return {"replies": _sim_outbox.pop(sender, [])}
 
 
 if __name__ == "__main__":
