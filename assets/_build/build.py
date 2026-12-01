@@ -680,65 +680,66 @@ def languages(p: P):
                    "refers the citizen to 1919.", "".join(css), "".join(b))
 
 
-# ═════════════════════════════ 6. TEAM PILLARS ═════════════════════════════
-def pillars(p: P):
-    Wd, Hd = 1280, 640
+# ═════════════════════════════ 0. OVERVIEW ═════════════════════════════
+def overview(p: P):
+    Wd, Hd = 1280, 430
     css, b = [], [card(Wd, Hd, p)]
-    on = p.on_col
-    b.append('<defs><clipPath id="mq"><rect x="100" y="166" width="1080" height="40"/></clipPath></defs>')
-    # roof + entablature
-    b.append(f'<g class="a roof"><path d="M640 40 1150 160H130Z" fill="{p.gold}"/>'
-             + T("THE SHARED CONTRACT", 640, 104, 10, 800, on, anchor="middle", tracking=3)
-             + T("tools.py", 640, 140, 26, 800, on, anchor="middle", mono=True)
-             + f'<rect x="94" y="164" width="1092" height="44" rx="4" fill="{p.gold2}"/>'
-             + '<g clip-path="url(#mq)"><g class="a mq">')
-    sig = "search_gov_kb()   ·   check_documents()   ·   explain_letter()   ·   prefill_form()   ·   "
-    sw = W(sig, 15, 600, mono=True)
-    for k in range(3):
-        b.append(T(sig, 110 + k * sw, 192, 15, 600, on, mono=True))
-    b.append('</g></g></g>')
-    css.append("@keyframes drop{0%{transform:translateY(-200px);opacity:0}60%{transform:translateY(10px);opacity:1}"
-               "80%{transform:translateY(-4px)}100%{transform:none;opacity:1}}"
-               ".roof{animation:drop 1s cubic-bezier(.3,.7,.3,1) 1.5s both}"
-               f"@keyframes mq{{to{{transform:translateX(-{sw:.1f}px)}}}}.mq{{animation:mq 14s linear infinite}}")
-
-    team = [("Daya", ["Voice agent &", "infrastructure"],
-             ["Pipecat + Gemini Live", "WhatsApp & phone calls", "Web call button", "Server, tunnels, uptime"]),
-            ("Habi", ["Chat &", "language quality"],
-             ["Gemini Flash chat agent", "Singlish & Tanglish", "WhatsApp chat", "Native-speaker evals"]),
-            ("Sasi", ["Knowledge base &", "officer platform"],
-             ["search_gov_kb()", "Paper-to-knowledge", "Officer review console", "Partner offices"]),
-            ("Paul", ["Vision, privacy &", "communication"],
-             ["check_documents()", "explain_letter()", "prefill_form()", "NIC masking · PDPA"])]
-    centers = [262, 518, 774, 1030]
-    for i, (name, role, items) in enumerate(team):
-        cx = centers[i]
-        g = [f'<g class="a col" style="animation-delay:{.3 + i*.22:.2f}s">'
-             f'<rect x="{cx-112}" y="222" width="224" height="22" rx="3" fill="{p.ink}"/>'
-             f'<rect x="{cx-96}" y="244" width="192" height="300" fill="{p.ink}"/>'
-             f'<rect x="{cx-112}" y="544" width="224" height="22" rx="3" fill="{p.ink}"/>']
-        for fx in (-80, 80):
-            g.append(f'<path d="M{cx+fx} 256V532" stroke="{on}" stroke-opacity=".12" stroke-width="2"/>')
-        g.append(T(name, cx, 300, 32, 800, on, anchor="middle"))
-        for k, r in enumerate(role):
-            g.append(T(r, cx, 330 + k * 19, 14, 700, p.gold2 if p.name == "dark" else p.gold, anchor="middle"))
-        g.append(f'<path d="M{cx-40} 380H{cx+40}" stroke="{on}" stroke-opacity=".25"/>')
-        for k, it in enumerate(items):
-            mono = it.endswith("()")
-            g.append(T(it, cx, 412 + k * 30, 12 if not mono else 12.5, 600, on, anchor="middle", mono=mono))
-        g.append('</g>')
-        b.extend(g)
-    css.append("@keyframes rise{0%{transform:scaleY(0);opacity:0}10%{opacity:1}100%{transform:scaleY(1);opacity:1}}"
-               ".col{transform-origin:50% 100%;animation:rise .9s cubic-bezier(.34,1.4,.64,1) both}")
-    # book base
-    b.append(f'<g class="a book"><path d="M90 572Q420 556 640 604V626Q410 584 70 598Z" fill="{p.ink}"/>'
-             f'<path d="M1190 572Q860 556 640 604V626Q870 584 1210 598Z" fill="{p.ink}"/></g>')
-    css.append("@keyframes book{from{transform:scaleX(0)}to{transform:scaleX(1)}}"
-               ".book{transform-origin:50% 100%;animation:book .7s ease-out both}")
-    return svg_doc(Wd, Hd, "Four pillars, one roof",
-                   "The team as four pillars under one shared tools.py contract. Daya: voice agent and "
-                   "infrastructure. Habi: chat and language quality. Sasi: knowledge base and officer platform. "
-                   "Paul: vision, privacy and communication.", "".join(css), "".join(b))
+    c, _ = chip(60, 46, "AT A GLANCE", p)
+    b.append(c)
+    # the pitch, revealed word by word ("call" in gold)
+    lines = [[("A voice-first, trilingual Gemini agent that elderly and", p.ink)],
+             [("non-tech-savvy citizens can simply", p.ink), ("call", p.gold), ("to get", p.ink)],
+             [("government services right on the first trip.", p.ink)]]
+    b.append(f'<path class="a bar" d="M60 96V214" stroke="{p.gold}" stroke-width="4" stroke-linecap="round"/>')
+    k, sp = 0, W(" ", 30, 700)
+    for li, parts in enumerate(lines):
+        x, y = 84, 124 + li * 42
+        for text, col in parts:
+            for word in text.split(" "):
+                d, w = text_path(word, 30, 800 if col == p.gold else 700)
+                b.append(f'<g transform="translate({x:.1f} {y})"><path class="a wd" style="animation-delay:{.3 + k*.07:.2f}s" '
+                         f'd="{d}" fill="{col}"/></g>')
+                if col == p.gold:
+                    b.append(f'<path class="a ul" d="M{x:.1f} {y+8}H{x+w:.1f}" stroke="{p.gold}" stroke-width="3" '
+                             f'stroke-linecap="round" pathLength="1" stroke-dasharray="1"/>')
+                x += w + sp
+                k += 1
+    css.append("@keyframes wd{from{transform:translateY(14px);opacity:0}to{transform:none;opacity:1}}"
+               ".wd{animation:wd .6s cubic-bezier(.2,.8,.2,1) both}"
+               "@keyframes ul{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}"
+               ".ul{animation:ul .6s ease-out 1.6s both}"
+               "@keyframes bar{from{transform:scaleY(0)}to{transform:scaleY(1)}}"
+               ".bar{transform-origin:50% 0;animation:bar .9s ease-out .1s both}")
+    # ringing emblem on the right
+    cx, cy = 1110, 150
+    for i in range(3):
+        b.append(f'<circle class="a ring" style="animation-delay:{i*1.1:.1f}s" cx="{cx}" cy="{cy}" r="40" '
+                 f'stroke="{p.gold}" stroke-width="1.5" opacity="0"/>')
+    b.append(f'<circle cx="{cx}" cy="{cy}" r="58" fill="{p.surface}" stroke="{p.line}"/>'
+             + emblem_static(p, cx - 34, cy - 31, 0.11))
+    css.append("@keyframes ring{0%{transform:scale(1);opacity:0}15%{opacity:.5}100%{transform:scale(2.6);opacity:0}}"
+               ".ring{transform-origin:50% 50%;animation:ring 3.3s ease-out infinite}")
+    # fact tiles
+    tiles = [("TRACK", "Track 1", "Government Digitalisation", False),
+             ("TEAM", "Daya · Habi · Paul · Sasi", "four builders, one contract", False),
+             ("ORIGIN", "DevFest 2026", "Build something real with Google AI", False),
+             ("REPOSITORY", "Dayaleeswaran/Sahaya", "on GitHub", True)]
+    tw = (1160 - 3 * 20) / 4
+    for i, (lab, v1, v2, mono) in enumerate(tiles):
+        x = 60 + i * (tw + 20)
+        b.append(f'<g class="a pop" style="animation-delay:{1.2 + i*.15:.2f}s"><rect x="{x:.1f}" y="262" '
+                 f'width="{tw:.1f}" height="118" rx="16" fill="{p.surface}" stroke="{p.line}"/>'
+                 f'<rect x="{x+1:.1f}" y="284" width="4" height="74" rx="2" fill="{p.gold}"/>'
+                 + T(lab, x + 24, 296, 10, 800, p.gold, tracking=2.4)
+                 + T(v1, x + 24, 332, 16 if not mono else 15, 700, p.ink, mono=mono)
+                 + T(v2, x + 24, 356, 12, 500, p.muted) + '</g>')
+    css.append("@keyframes pop{from{transform:translateY(12px);opacity:0}to{transform:none;opacity:1}}"
+               ".pop{animation:pop .7s cubic-bezier(.2,.8,.2,1) both}")
+    return svg_doc(Wd, Hd, "Sahaya at a glance",
+                   "A voice-first, trilingual Gemini agent that elderly and non-tech-savvy citizens can simply call "
+                   "to get government services right on the first trip. Track 1: Government Digitalisation. Team: "
+                   "Daya, Habi, Paul, Sasi. First built for DevFest 2026. Repository: github.com/Dayaleeswaran/Sahaya.",
+                   "".join(css), "".join(b))
 
 
 # ═════════════════════════════ 7. DIVIDER ═════════════════════════════
@@ -799,7 +800,7 @@ def footer(p: P):
 # ═════════════════════════════ main ═════════════════════════════
 if __name__ == "__main__":
     builders = {"hero": hero, "channels": channels, "gap": gap, "journey": journey,
-                "languages": languages, "pillars": pillars, "divider": divider, "footer": footer}
+                "languages": languages, "overview": overview, "divider": divider, "footer": footer}
     for name, fn in builders.items():
         for pal in (DARK, LIGHT):
             path = os.path.join(OUT, f"{name}-{pal.name}.svg")

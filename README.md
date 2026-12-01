@@ -23,8 +23,7 @@
   <b><a href="#features">Features</a></b> ·
   <b><a href="#architecture">Architecture</a></b> ·
   <b><a href="#getting-started">Get started</a></b> ·
-  <b><a href="#6-team-and-responsibilities">Team</a></b> ·
-  <b><a href="#7-responsible-ai-and-whats-next">Responsible AI</a></b>
+  <b><a href="#6-responsible-ai-and-whats-next">Responsible AI</a></b>
 </p>
 
 <p align="center">
@@ -59,14 +58,10 @@
 
 ## 1. Overview
 
-| | |
-|---|---|
-| **Project name** | Sahaya |
-| **One-line pitch** | A voice-first, trilingual Gemini agent that elderly and non-tech-savvy citizens can simply *call* to get government services right on the first trip. |
-| **Track** | Track 1: Government Digitalisation |
-| **Team** | Daya · Habi · Paul · Sasi |
-| **Repository** | https://github.com/Dayaleeswaran/Sahaya |
-| **Origin** | First built for DevFest 2026: *Build something real with Google AI* |
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/overview-dark.svg">
+  <img alt="Sahaya at a glance: a voice-first, trilingual Gemini agent that elderly and non-tech-savvy citizens can simply call to get government services right on the first trip. Track 1: Government Digitalisation. Team: Daya, Habi, Paul, Sasi. First built for DevFest 2026: Build something real with Google AI. Repository: github.com/Dayaleeswaran/Sahaya." src="assets/overview-light.svg" width="100%">
+</picture>
 
 <p align="right"><sub><a href="#top">↑ back to top</a></sub></p>
 
@@ -406,77 +401,7 @@ Sahaya/
 
 <p align="right"><sub><a href="#top">↑ back to top</a></sub></p>
 
-## 6. Team and responsibilities
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/pillars-dark.svg">
-  <img alt="Four pillars under one roof: the shared tools.py contract. Daya: voice agent and infrastructure. Habi: chat and language quality. Sasi: knowledge base and officer platform. Paul: vision, privacy and communication." src="assets/pillars-light.svg" width="100%">
-</picture>
-
-All four parts connect through one shared **`tools.py` contract**, so each area can be built, tested and improved on its own.
-
-```python
-# tools.py: the shared contract (signatures only)
-search_gov_kb(query: str, lang: str) -> {"answer_chunks": [...], "sources": [...], "found": bool}
-check_documents(images: list, service_id: str) -> {"present": [...], "retake": [...], "missing": [...]}
-explain_letter(image, lang: str) -> {"summary": str, "deadline": str, "action": str, "quote": str}
-prefill_form(service_id: str, fields: dict) -> pdf_bytes
-```
-
-<details>
-<summary><b>👤 Daya: Voice agent and infrastructure</b>. <i>Owns: "anyone can call Sahaya and get a correct answer in Sinhala, Tamil or English"</i></summary>
-
-- Pipecat voice bot on **Gemini Live**, with a trilingual system prompt tuned for elderly callers (simple, slow, patient)
-- **WhatsApp calling**: Meta app, business number, calling settings, webhooks, `WhatsAppClient`
-- **Phone line**: Twilio (later a local Sri Lankan number), Media Streams integration
-- **Web call button**
-- Connecting the voice agent to the shared tools through function calling
-- Server, tunnels/TURN, deployment, secrets and token management, uptime and monitoring
-- Call quality: session resumption, interruptions, latency
-</details>
-
-<details>
-<summary><b>👤 Habi: Chat and language quality</b>. <i>Owns: "every reply is correct, sourced, and in the user's own language and style"</i></summary>
-
-- **Web chat** interface (with the call button embedded)
-- Chat agent on **Gemini Flash**: language and style detection, then a grounded answer in the same style
-- **Singlish and Tanglish** understanding and examples
-- **WhatsApp chat**: text, voice notes and images (handed to the vision tools)
-- **Language evaluation**: test sets across the five language styles, native-speaker ratings, tracking and fixing failures
-</details>
-
-<details>
-<summary><b>👤 Sasi: Knowledge base and officer platform</b>. <i>Owns: "the information Sahaya gives is accurate, sourced and up to date"</i></summary>
-
-- Collecting official service information from offices (notice boards, charters, blank forms) and from government websites, with sources and dates
-- Knowledge base design, Gemini embeddings and `search_gov_kb()`
-- **Paper-to-knowledge**: photo → Gemini draft → **officer review console** → publish
-- Testing how well Sinhala/Tamil text is read from photos, and choosing the text-reading approach
-- Keeping service data current, and relationships with partner offices
-</details>
-
-<details>
-<summary><b>👤 Paul: Vision features, privacy and product communication</b>. <i>Owns: "citizens' documents are understood correctly and their data is protected"</i></summary>
-
-- `check_documents()`: document readiness check (present / retake / missing)
-- `explain_letter()`: plain-language explanation, deadline and required action
-- `prefill_form()`: printing details onto the official form layout, with correct Sinhala/Tamil text
-- **Privacy and security**: NIC validation and masking, no image storage, consent screens, PDPA alignment, sample data
-- Product documentation, architecture diagram, demo video and presentations
-</details>
-
-<details>
-<summary><b>🤝 Shared by the whole team</b></summary>
-
-- Agreeing on and maintaining the `tools.py` contract
-- User research: interviews with citizens (especially elderly and Tamil-speaking) and public officers
-- Native-speaker review of Sinhala and Tamil output
-- Code review and end-to-end testing of every channel
-</details>
-
-<p align="right"><sub><a href="#top">↑ back to top</a></sub></p>
-
-## 7. Responsible AI and what's next
+## 6. Responsible AI and what's next
 
 ### Risks and safeguards
 
@@ -501,7 +426,7 @@ prefill_form(service_id: str, fields: dict) -> pdf_bytes
 | **4** | 📴 On-device Gemma for offline use and local masking of personal data |
 | **5** | 📊 Anonymised office insights (most-asked services, most-missing documents) |
 
-## 8. AI tools used to build it
+## 7. AI tools used to build it
 
 - **Google Antigravity**: agent-first IDE
 - **Google AI Studio**: prompts, keys, testing
