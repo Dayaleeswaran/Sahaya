@@ -160,17 +160,8 @@ def _spawn(coro):
     task.add_done_callback(_tasks.discard)
 
 
-async def on_incoming_call(_, update: ChatUpdate):
-    chat_id = update.chat_id
-    if active:
-        logger.info(f"Incoming call from …{str(chat_id)[-4:]} while busy: declining")
-        try:
-            await calls.leave_call(chat_id)
-        except Exception as e:
-            logger.debug(f"decline failed: {e}")
-        return
-
-    logger.info(f"Incoming Telegram call from …{str(chat_id)[-4:]}: answering")
+async def _connect(chat_id: int) -> bool:
+    """Answer an incoming call and run the Sahaya voice pipeline on it."""
     transport = TelegramCallTransport(calls, chat_id)
     active[chat_id] = transport
     params = AudioParameters(CALL_RATE, 1)
@@ -180,8 +171,21 @@ async def on_incoming_call(_, update: ChatUpdate):
     except Exception as e:
         logger.error(f"Could not answer the call: {type(e).__name__}: {e}")
         active.pop(chat_id, None)
-        return
+        return False
     _spawn(_run_call(transport))
+    return True
+
+async def on_incoming_call(_, update: ChatUpdate):
+    chat_id = update.chat_id
+    if active:
+        logger.info(f"Incoming call from …{str(chat_id)[-4:]} while busy: declining")
+        try:
+            await calls.leave_call(chat_id)
+        except Exception as e:
+            logger.debug(f"decline failed: {e}")
+        return
+    logger.info(f"Incoming Telegram call from …{str(chat_id)[-4:]}: answering")
+    await _connect(chat_id)
 
 
 async def _run_call(transport: TelegramCallTransport):
@@ -236,7 +240,6 @@ async def on_message(event):
     async with client.action(event.chat_id, "typing"):
         answer = await chat.reply(f"tg-{event.sender_id}", event.raw_text)
     await event.reply(_telegram_format(answer), link_preview=False)
-
 
 async def main():
     global client, calls
