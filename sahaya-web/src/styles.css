@@ -134,3 +134,25 @@
 
 /* while the gate is on screen, keep the page behind it cheap to composite */
 body.intro-lock header.top{backdrop-filter:none;background:#F5E9D2}
+
+  /* ───────────────── floating WhatsApp button (opens the Sahaya WhatsApp preview) ───────────────── */
+  .wa-fab{position:fixed;right:22px;bottom:22px;z-index:50;display:flex;align-items:center;gap:10px;text-decoration:none;
+    animation:wa-in .45s ease both}
+  .wa-fab-icon{width:60px;height:60px;border-radius:50%;background:#25D366;display:grid;place-items:center;
+    box-shadow:0 6px 20px rgba(14,42,34,.28);transition:transform .2s ease,box-shadow .2s ease;position:relative}
+  .wa-fab-icon::after{content:"";position:absolute;inset:0;border-radius:50%;box-shadow:0 0 0 0 rgba(37,211,102,.55);
+    animation:wa-pulse 2.4s ease-out infinite}
+  .wa-fab-icon svg{width:34px;height:34px}
+  .wa-fab-ring{fill:none;stroke:#fff;stroke-width:2.2;stroke-linejoin:round}
+  .wa-fab-phone{fill:#fff}
+  .wa-fab-label{background:#fff;color:var(--ink);font-weight:600;font-size:14px;padding:8px 14px;border-radius:20px;
+    box-shadow:0 4px 14px rgba(14,42,34,.18);white-space:nowrap;opacity:0;transform:translateX(8px);
+    transition:opacity .2s ease,transform .2s ease;pointer-events:none}
+  .wa-fab:hover .wa-fab-icon,.wa-fab:focus-visible .wa-fab-icon{transform:scale(1.07);box-shadow:0 10px 26px rgba(14,42,34,.34)}
+  .wa-fab:hover .wa-fab-label,.wa-fab:focus-visible .wa-fab-label{opacity:1;transform:none}
+  .wa-fab:focus-visible{outline:none}
+  .wa-fab:focus-visible .wa-fab-icon{outline:3px solid var(--gold);outline-offset:3px}
+  @keyframes wa-pulse{0%{box-shadow:0 0 0 0 rgba(37,211,102,.55)}70%{box-shadow:0 0 0 16px rgba(37,211,102,0)}100%{box-shadow:0 0 0 0 rgba(37,211,102,0)}}
+  @keyframes wa-in{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+  @media (max-width:600px){.wa-fab{right:16px;bottom:16px}.wa-fab-icon{width:54px;height:54px}}
+  @media (prefers-reduced-motion:reduce){.wa-fab,.wa-fab-icon::after{animation:none}}

@@ -204,11 +204,16 @@ Sahaya/
 │   ├── sahaya-hero.svg          Animated introduction (reduced-motion aware)
 │   ├── badge-*.svg              Two-part badges
 │   └── sahaya-journey.svg       Ask → prepare → visit illustration
-└── sahaya-web/                  Website prototype (React + Vite)
-    ├── src/GateIntro.jsx        Scroll-controlled entrance through the golden gate
-    ├── src/Home.jsx             Homepage revealed through the doorway
-    ├── public/frames/           Gate animation frames (doorway made transparent)
-    └── scripts/make_frames.py   Rebuilds the frames from the source video
+├── sahaya-web/                  Website prototype (React + Vite)
+│   ├── src/GateIntro.jsx        Scroll-controlled entrance through the golden gate
+│   ├── src/Home.jsx             Homepage revealed through the doorway
+│   ├── public/frames/           Gate animation frames (doorway made transparent)
+│   └── scripts/make_frames.py   Rebuilds the frames from the source video
+└── sahaya-voice/                Voice + WhatsApp assistant (Pipecat + Gemini Live)
+    ├── bot.py                   Voice pipeline and browser call
+    ├── chat.py                  WhatsApp text agent
+    ├── whatsapp_server.py       WhatsApp webhook for chat and calls
+    └── tools.py                 Shared search_gov_kb tool (sample records)
 ```
 
 **Run the website locally**

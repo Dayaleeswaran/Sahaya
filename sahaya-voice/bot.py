@@ -1,0 +1,117 @@
+"""Sahaya voice bot: Pipecat + Gemini Live.
+
+Run:  python bot.py      then open http://localhost:7860 and click Connect.
+"""
+
+import os
+import sys
+
+# Windows consoles default to cp1252; Sinhala/Tamil text and Pipecat's banner need UTF-8.
+for _stream in (sys.stdout, sys.stderr):
+    if hasattr(_stream, "reconfigure"):
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+
+from dotenv import load_dotenv
+from loguru import logger
+from pipecat.frames.frames import LLMRunFrame
+from pipecat.pipeline.pipeline import Pipeline
+from pipecat.pipeline.runner import PipelineRunner
+from pipecat.pipeline.task import PipelineParams, PipelineTask
+from pipecat.processors.aggregators.llm_context import LLMContext
+from pipecat.processors.aggregators.llm_response_universal import LLMContextAggregatorPair
+from pipecat.runner.types import RunnerArguments
+from pipecat.runner.utils import create_transport
+from pipecat.services.google.gemini_live.llm import GeminiLiveLLMService
+from pipecat.services.google.gemini_live.vertex.llm import GeminiLiveVertexLLMService
+from pipecat.transports.base_transport import BaseTransport, TransportParams
+from pipecat.transports.websocket.fastapi import FastAPIWebsocketParams
+
+from prompt import GREETING_TRIGGER, SYSTEM_INSTRUCTION
+from tools import TOOLS
+
+load_dotenv(override=True)
+
+
+def make_llm():
+    """Vertex AI (billed to the GCP project credits) by default; AI Studio key as a backup."""
+    voice = os.getenv("GEMINI_VOICE", "Zephyr")
+    model = os.getenv("GEMINI_MODEL")  # optional override
+    # language=None lets the model follow the caller's language instead of forcing en-US.
+    use_vertex = os.getenv("USE_VERTEX", "true").lower() == "true"
+
+    if use_vertex:
+        settings = GeminiLiveVertexLLMService.Settings(voice=voice, language=None)
+        if model:
+            settings.model = model
+        project = os.environ["GOOGLE_CLOUD_PROJECT"]
+        location = os.getenv("GOOGLE_CLOUD_LOCATION", "us-central1")
+        logger.info(f"Gemini Live via Vertex AI: project={project} location={location}")
+        return GeminiLiveVertexLLMService(
+            project_id=project,
+            location=location,
+            system_instruction=SYSTEM_INSTRUCTION,
+            settings=settings,
+        )
+
+    settings = GeminiLiveLLMService.Settings(voice=voice, language=None)
+    if model:
+        settings.model = model
+    logger.info("Gemini Live via AI Studio API key (free tier)")
+    return GeminiLiveLLMService(
+        api_key=os.environ["GOOGLE_API_KEY"],
+        system_instruction=SYSTEM_INSTRUCTION,
+        settings=settings,
+    )
+
+
+async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
+    llm = make_llm()
+
+    context = LLMContext(
+        messages=[{"role": "user", "content": GREETING_TRIGGER}],
+        tools=TOOLS,
+    )
+    aggregators = LLMContextAggregatorPair(context)
+
+    pipeline = Pipeline(
+        [
+            transport.input(),
+            aggregators.user(),
+            llm,
+            transport.output(),
+            aggregators.assistant(),
+        ]
+    )
+
+    task = PipelineTask(pipeline, params=PipelineParams(enable_metrics=True))
+
+    @transport.event_handler("on_client_connected")
+    async def on_client_connected(transport, client):
+        logger.info("Caller connected")
+        await task.queue_frames([LLMRunFrame()])
+
+    @transport.event_handler("on_client_disconnected")
+    async def on_client_disconnected(transport, client):
+        logger.info("Caller disconnected")
+        await task.cancel()
+
+    runner = PipelineRunner(handle_sigint=runner_args.handle_sigint)
+    await runner.run(task)
+
+
+async def bot(runner_args: RunnerArguments):
+    """Entry point used by the Pipecat development runner."""
+    transport_params = {
+        # Browser call (http://localhost:7860)
+        "webrtc": lambda: TransportParams(audio_in_enabled=True, audio_out_enabled=True),
+        # Phone call through Twilio Media Streams (serializer is set by the runner)
+        "twilio": lambda: FastAPIWebsocketParams(audio_in_enabled=True, audio_out_enabled=True),
+    }
+    transport = await create_transport(runner_args, transport_params)
+    await run_bot(transport, runner_args)
+
+
+if __name__ == "__main__":
+    from pipecat.runner.run import main
+
+    main()
