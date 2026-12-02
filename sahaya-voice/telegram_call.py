@@ -1,0 +1,257 @@
+"""Sahaya answers real Telegram calls (and messages) on its own Telegram account.
+
+A citizen calls the "Sahaya" contact on Telegram like any person. This service answers the call and connects the audio
+to the same voice pipeline as the web/WhatsApp call (bot.run_bot): Gemini Live, quiet mode, office search, etc.
+Text messages to the account are answered by the same chat agent as WhatsApp (chat.reply).
+
+Setup once:  fill TG_API_ID / TG_API_HASH / TG_PHONE in .env, then run  .venv\\Scripts\\python telegram_login.py
+Run:         .venv\\Scripts\\python telegram_call.py
+"""
+
+import asyncio
+import re
+import sys
+import time
+from types import SimpleNamespace
+
+for _stream in (sys.stdout, sys.stderr):
+    if hasattr(_stream, "reconfigure"):
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+
+import os
+
+from dotenv import load_dotenv
+from loguru import logger
+from pipecat.audio.utils import create_stream_resampler
+from pipecat.frames.frames import InputAudioRawFrame, InterruptionFrame, OutputAudioRawFrame, StartFrame
+from pipecat.processors.frame_processor import FrameDirection
+from pipecat.transports.base_input import BaseInputTransport
+from pipecat.transports.base_output import BaseOutputTransport
+from pipecat.transports.base_transport import BaseTransport, TransportParams
+from pytgcalls import PyTgCalls, filters
+from pytgcalls.types import ChatUpdate, Device, Direction, ExternalMedia, MediaStream, RecordStream, StreamFrames
+from pytgcalls.types.raw import AudioParameters
+from telethon import TelegramClient, events
+
+import bot
+import chat
+
+load_dotenv(override=True)
+
+CALL_RATE = 24000          # audio rate on the Telegram side (mono PCM16)
+FRAME_MS = 10              # Telegram external audio is sent in 10 ms frames
+FRAME_BYTES = CALL_RATE * FRAME_MS // 1000 * 2
+
+
+# ----------------------------------------------------------------------------------------------------------------------
+# A small Pipecat transport: caller audio from Telegram -> pipeline, Sahaya's audio -> Telegram
+# ----------------------------------------------------------------------------------------------------------------------
+class _TelegramInput(BaseInputTransport):
+    def __init__(self, transport: "TelegramCallTransport", params: TransportParams, **kwargs):
+        super().__init__(params, **kwargs)
+        self._transport = transport
+        self._resampler = create_stream_resampler()
+        self._started = False
+
+    async def start(self, frame: StartFrame):
+        await super().start(frame)
+        await self.set_transport_ready(frame)
+        self._started = True
+        await self._transport.call_connected()
+
+    async def feed(self, pcm: bytes):
+        """Caller audio (PCM16 mono, CALL_RATE) from the Telegram call."""
+        if not self._started or not pcm:
+            return
+        audio = await self._resampler.resample(pcm, CALL_RATE, self.sample_rate)
+        await self.push_audio_frame(InputAudioRawFrame(audio=audio, sample_rate=self.sample_rate, num_channels=1))
+
+
+class _TelegramOutput(BaseOutputTransport):
+    def __init__(self, transport: "TelegramCallTransport", params: TransportParams, **kwargs):
+        super().__init__(params, **kwargs)
+        self._transport = transport
+        self._resampler = create_stream_resampler()
+        self._buffer = bytearray()
+        self._next_send = 0.0
+
+    async def start(self, frame: StartFrame):
+        await super().start(frame)
+        await self.set_transport_ready(frame)
+
+    async def process_frame(self, frame, direction: FrameDirection):
+        await super().process_frame(frame, direction)
+        if isinstance(frame, InterruptionFrame):
+            self._buffer.clear()  # caller interrupted (or quiet mode): drop what's not sent yet
+            self._next_send = 0.0
+
+    async def write_audio_frame(self, frame: OutputAudioRawFrame) -> bool:
+        audio = await self._resampler.resample(frame.audio, frame.sample_rate, CALL_RATE)
+        self._buffer.extend(audio)
+        while len(self._buffer) >= FRAME_BYTES:
+            chunk = bytes(self._buffer[:FRAME_BYTES])
+            del self._buffer[:FRAME_BYTES]
+            if not await self._transport.send_audio(chunk):
+                return False
+            # Pace like a real speaker so audio isn't sent faster than it plays.
+            now = time.monotonic()
+            self._next_send = max(self._next_send, now) + FRAME_MS / 1000
+            await asyncio.sleep(max(0.0, self._next_send - now - FRAME_MS / 1000))
+        return True
+
+
+class TelegramCallTransport(BaseTransport):
+    """One Telegram private call. Fires on_client_connected / on_client_disconnected like the other transports."""
+
+    def __init__(self, calls: PyTgCalls, chat_id: int):
+        super().__init__()
+        self._calls = calls
+        self.chat_id = chat_id
+        params = TransportParams(audio_in_enabled=True, audio_out_enabled=True)
+        self._input = _TelegramInput(self, params, name="TelegramInput")
+        self._output = _TelegramOutput(self, params, name="TelegramOutput")
+        self._connected = False
+        self._register_event_handler("on_client_connected")
+        self._register_event_handler("on_client_disconnected")
+
+    def input(self):
+        return self._input
+
+    def output(self):
+        return self._output
+
+    async def call_connected(self):
+        if not self._connected:
+            self._connected = True
+            await self._call_event_handler("on_client_connected", self.chat_id)
+
+    async def call_ended(self):
+        if self._connected:
+            self._connected = False
+            await self._call_event_handler("on_client_disconnected", self.chat_id)
+
+    async def feed(self, pcm: bytes):
+        await self._input.feed(pcm)
+
+    async def send_audio(self, pcm: bytes) -> bool:
+        try:
+            await self._calls.send_frame(self.chat_id, Device.MICROPHONE, pcm)
+            return True
+        except Exception as e:
+            logger.debug(f"send_frame stopped: {e}")
+            return False
+
+
+# ----------------------------------------------------------------------------------------------------------------------
+# The service
+# ----------------------------------------------------------------------------------------------------------------------
+# Created inside main(): py-tgcalls binds to the event loop that exists when it is created, so it must be the running
+# loop (creating it at import time gave "Future attached to a different loop" when answering calls).
+client: TelegramClient
+calls: PyTgCalls
+active: dict[int, TelegramCallTransport] = {}
+_tasks: set[asyncio.Task] = set()
+_first_frame_logged = False
+
+
+def _spawn(coro):
+    task = asyncio.create_task(coro)
+    _tasks.add(task)
+    task.add_done_callback(_tasks.discard)
+
+
+async def on_incoming_call(_, update: ChatUpdate):
+    chat_id = update.chat_id
+    if active:
+        logger.info(f"Incoming call from …{str(chat_id)[-4:]} while busy: declining")
+        try:
+            await calls.leave_call(chat_id)
+        except Exception as e:
+            logger.debug(f"decline failed: {e}")
+        return
+
+    logger.info(f"Incoming Telegram call from …{str(chat_id)[-4:]}: answering")
+    transport = TelegramCallTransport(calls, chat_id)
+    active[chat_id] = transport
+    params = AudioParameters(CALL_RATE, 1)
+    try:
+        await calls.play(chat_id, MediaStream(ExternalMedia.AUDIO, params))       # answer; our audio = Sahaya's voice
+        await calls.record(chat_id, RecordStream(audio=True, audio_parameters=params))  # receive the caller's audio
+    except Exception as e:
+        logger.error(f"Could not answer the call: {type(e).__name__}: {e}")
+        active.pop(chat_id, None)
+        return
+    _spawn(_run_call(transport))
+
+
+async def _run_call(transport: TelegramCallTransport):
+    async def send_chat(text: str):
+        """'Send the details to my chat': message the caller in the same Telegram chat."""
+        await client.send_message(transport.chat_id, _telegram_format(text), link_preview=False)
+
+    try:
+        await bot.run_bot(
+            transport,
+            SimpleNamespace(handle_sigint=False, body={"telegram_chat_id": transport.chat_id, "send_chat": send_chat}),
+        )
+    except Exception as e:
+        logger.error(f"Voice pipeline ended with an error: {type(e).__name__}: {e}")
+    finally:
+        active.pop(transport.chat_id, None)
+        try:
+            await calls.leave_call(transport.chat_id)
+        except Exception:
+            pass
+        logger.info("Telegram call finished")
+
+
+async def on_frames(_, update: StreamFrames):
+    global _first_frame_logged
+    transport = active.get(update.chat_id)
+    if not transport:
+        return
+    if not _first_frame_logged:
+        _first_frame_logged = True
+        logger.info(f"Receiving caller audio (device={update.device}, {len(update.frames[0].frame)} bytes/frame)")
+    for f in update.frames:
+        await transport.feed(f.frame)
+
+
+async def on_call_ended(_, update: ChatUpdate):
+    transport = active.get(update.chat_id)
+    if transport:
+        logger.info("Caller hung up")
+        await transport.call_ended()
+
+
+# Text messages to the Sahaya account -> same chat agent as WhatsApp.
+def _telegram_format(text: str) -> str:
+    return re.sub(r"(?<!\*)\*([^*\n]+)\*(?!\*)", r"**\1**", text)  # WhatsApp *bold* -> Telegram **bold**
+
+
+async def on_message(event):
+    if not event.raw_text:
+        await event.reply("Please type your question, or call me to talk. 📞")
+        return
+    async with client.action(event.chat_id, "typing"):
+        answer = await chat.reply(f"tg-{event.sender_id}", event.raw_text)
+    await event.reply(_telegram_format(answer), link_preview=False)
+
+
+async def main():
+    global client, calls
+    client = TelegramClient("sahaya", int(os.environ["TG_API_ID"]), os.environ["TG_API_HASH"])
+    calls = PyTgCalls(client)
+    calls.on_update(filters.chat_update(ChatUpdate.Status.INCOMING_CALL))(on_incoming_call)
+    calls.on_update(filters.stream_frame(Direction.INCOMING))(on_frames)
+    calls.on_update(filters.chat_update(ChatUpdate.Status.LEFT_CALL))(on_call_ended)
+    client.add_event_handler(on_message, events.NewMessage(incoming=True, func=lambda e: e.is_private))
+
+    await calls.start()  # starts Telethon too, using sahaya.session
+    me = await client.get_me()
+    logger.info(f"Sahaya is online on Telegram as {me.first_name} — waiting for calls and messages")
+    await client.run_until_disconnected()
+
+
+if __name__ == "__main__":
+    asyncio.run(main())

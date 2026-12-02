@@ -6,7 +6,9 @@ Local test:  python chat.py "mage NIC eka nathi una, mokada karanna one?"
 import asyncio
 import logging
 import os
+import re
 import sys
+import unicodedata
 from collections import defaultdict, deque
 
 from dotenv import load_dotenv
@@ -14,6 +16,7 @@ from google import genai
 from google.genai import types
 from loguru import logger
 
+from office import find_office
 from prompt import CHAT_INSTRUCTION
 from tools import search_gov_kb
 
@@ -44,6 +47,107 @@ def _get_client() -> genai.Client:
     return _client
 
 
+def _whatsapp_format(text: str) -> str:
+    """Turn Markdown into WhatsApp style: **bold** -> *bold*, headings -> bold lines, '* item' -> '• item'."""
+    text = re.sub(r"\*\*(.+?)\*\*", r"*\1*", text)
+    text = re.sub(r"^#{1,6}\s*(.+)$", r"*\1*", text, flags=re.MULTILINE)
+    text = re.sub(r"^\s*[*-]\s+", "• ", text, flags=re.MULTILINE)
+    return text
+
+
+STYLE_PROMPT = """\
+The user wrote this WhatsApp message:
+<<<{user}>>>
+
+Rewrite the assistant reply below so ALL of it is in exactly the same language and letters as the user's message:
+- Sinhala script -> Sinhala script. Tamil script -> Tamil script.
+- Singlish (Sinhala words in English letters) -> Singlish. Tanglish (Tamil words in English letters) -> Tanglish.
+- Plain English -> return the reply unchanged.
+Translate every sentence, step, document name and note. Keep office names, place names, "NIC", phone numbers,
+opening hours, links, emoji, the source names (e.g. "Google Maps") and the *bold* / numbered / • list formatting
+exactly. Do not add or remove any facts.
+Return only the rewritten reply.
+
+Assistant reply:
+<<<{reply}>>>"""
+
+_SI = re.compile(r"[඀-෿]")
+_TA = re.compile(r"[஀-௿]")
+
+
+def _needs_style_pass(user_text: str, answer: str) -> bool:
+    """Skip the extra step when it can't change anything: a script message whose reply is already in that script."""
+    if _SI.search(user_text) or _TA.search(user_text):
+        words = re.findall(r"[A-Za-z]{3,}", re.sub(r"https?://\S+", "", answer))
+        return len(words) > 12  # many English words left in a Sinhala/Tamil reply
+    return True  # Latin letters: could be English, Singlish or Tanglish — let the model decide
+
+
+async def _match_style(user_text: str, answer: str) -> str:
+    try:
+        response = await _get_client().aio.models.generate_content(
+            model=os.getenv("STYLE_MODEL", "gemini-3.5-flash-lite"),
+            contents=STYLE_PROMPT.format(user=user_text, reply=answer),
+            config=types.GenerateContentConfig(temperature=0),
+        )
+        return (response.text or "").strip() or answer
+    except Exception as e:
+        logger.warning(f"Style pass skipped: {e}")
+        return answer
+
+
+TRANSLATE_PROMPT = """\
+You are translating a WhatsApp/Telegram message for a Sri Lankan citizen into {language}.
+Translate every sentence and label (steps, document names, "Documents:", "Office:", "Source:", the note about
+calling to confirm). Keep exactly as they are: office names, place names, "NIC", phone numbers, opening hours,
+links, emoji, source names like "Google Maps" or "ds.gov.lk", and the *bold* / numbered / • list formatting.
+Do not add or remove any facts. Reply with the translated message only — no quotes, no explanations.
+
+Message to translate:
+{text}"""
+
+
+_SCRIPT = {"si": (0x0D80, 0x0DFF), "ta": (0x0B80, 0x0BFF)}
+
+
+def _clean_script(text: str, lang: str) -> bool:
+    """True if every letter is Latin, Sinhala or Tamil (office names can contain either Sri Lankan script).
+    Catches flash-lite slips such as Arabic, Telugu, Malayalam or Myanmar letters inside a Sinhala/Tamil word."""
+    def ok(c: str) -> bool:
+        cp = ord(c)
+        return (
+            cp < 0x0250                              # Latin incl. accents
+            or any(lo <= cp <= hi for lo, hi in _SCRIPT.values())
+            or 0xFE00 <= cp <= 0xFE0F                # emoji variation selectors (e.g. in 🗺️)
+            or c in "‌‍"                   # joiners used in Sinhala
+            or unicodedata.category(c)[0] not in "LM"  # digits, punctuation, symbols, emoji
+        )
+    return all(ok(c) for c in text) and "_" not in re.sub(r"https?://\S+", "", text)
+
+
+async def translate(text: str, lang: str) -> str | None:
+    """Translate a details message into Sinhala ("si") or Tamil ("ta") script.
+    Returns None if no clean translation could be made (the caller then sends the English text)."""
+    language = {"si": "Sinhala (Sinhala script)", "ta": "Tamil (Tamil script)"}.get(lang)
+    if not language:
+        return text
+    for attempt in range(2):
+        try:
+            response = await _get_client().aio.models.generate_content(
+                # gemini-3.5-flash: clean Sinhala/Tamil in ~10 s; flash-lite was faster but mixed in other scripts.
+                model=os.getenv("TRANSLATE_MODEL", "gemini-3.5-flash"),
+                contents=TRANSLATE_PROMPT.format(language=language, text=text),
+                config=types.GenerateContentConfig(temperature=0),
+            )
+            out = (response.text or "").strip().removeprefix("<<<").removesuffix(">>>").strip()
+            if out and _clean_script(out, lang):
+                return out
+            logger.warning(f"Translation attempt {attempt + 1} had letters from other scripts; retrying")
+        except Exception as e:
+            logger.warning(f"Translation attempt {attempt + 1} failed: {e}")
+    return None
+
+
 async def reply(user_id: str, text: str) -> str:
     """Answer one WhatsApp text message, keeping a short per-user history."""
     history = _history[user_id]
@@ -51,14 +155,18 @@ async def reply(user_id: str, text: str) -> str:
 
     try:
         response = await _get_client().aio.models.generate_content(
-            model=os.getenv("CHAT_MODEL", "gemini-3.8-flash"),
+            # flash-lite answers in seconds; gemini-3.8-flash was taking 1-2+ minutes per reply.
+            model=os.getenv("CHAT_MODEL", "gemini-3.5-flash-lite"),
             contents=contents,
             config=types.GenerateContentConfig(
                 system_instruction=CHAT_INSTRUCTION,
-                tools=[search_gov_kb],  # google-genai calls the Python function automatically
+                tools=[search_gov_kb, find_office],  # google-genai calls these Python functions automatically
             ),
         )
-        answer = (response.text or "").strip() or FALLBACK_REPLY
+        answer = (response.text or "").strip()
+        if answer and _needs_style_pass(text, answer):
+            answer = await _match_style(text, answer)  # the fast model tends to paste English records as-is
+        answer = _whatsapp_format(answer) or FALLBACK_REPLY
     except Exception as e:
         logger.error(f"Chat model error: {e}")
         return FALLBACK_REPLY

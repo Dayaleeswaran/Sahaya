@@ -8,6 +8,54 @@ through a browser call page. Answers come from the `search_gov_kb` tool (sample 
 | `bot.py` | Pipeline (mic → Gemini Live → speaker) and the dev server at http://localhost:7860 |
 | `prompt.py` | Sahaya system instruction + greeting |
 | `tools.py` | Shared tool contract. `search_gov_kb()` uses **SAMPLE records** — replace with Sasi's approved KB |
+| `quiet.py` | Quiet mode: "stop talking" / "shut up" / "be quiet" (English, Sinhala, Tamil, Singlish, Tanglish) silences Sahaya until the caller says "Sahaya" |
+
+| `office.py` | `find_office(place)`: finds the Divisional Secretariat for **any** village/town/city in Sri Lanka with a live Google Search (Gemini grounding) |
+
+### Office lookup (`find_office`)
+- Works for any place name, typed or spoken in Sinhala, Tamil or English (incl. Singlish/Tanglish). Test:
+  `python office.py Nallur`.
+- Uses `gemini-3.5-flash-lite` with Google Search (~2–4 s; flash models took 15–40 s). Change with `SEARCH_MODEL`.
+- Returns only what the search results say: office, district, address, phone, hours, map link, the source websites
+  and `official_source` (true when a source is a `*.gov.lk` site). Missing details stay empty — Sahaya says it
+  doesn't have them. If a search returns no source pages, contact details are dropped (office name only).
+- Same village name in several districts → `ambiguous` + candidates, Sahaya asks which district. Unknown place →
+  asks the user to repeat or name the nearest town.
+- Sahaya always says the details came from a web search and asks the user to call and confirm before travelling.
+  Requirements and documents still come only from `search_gov_kb`.
+- Each lookup is a small paid Vertex call (from the credit); repeated places are cached in memory.
+
+## Telegram: real calls and chat on the "Sahaya" account
+
+A normal Telegram account named **Sahaya** (a "userbot", not a bot) answers real Telegram voice calls with the same
+voice pipeline, and replies to text messages with the same chat agent.
+
+| File | What it does |
+|---|---|
+| `telegram_login.py` | One-time login; you type the Telegram code yourself. Creates `sahaya.session` (secret, git-ignored) |
+| `telegram_call.py` | Answers calls (py-tgcalls + Telethon), bridges call audio ↔ the Pipecat pipeline, replies to messages |
+
+Setup once:
+1. A **dedicated SIM/number** for the Sahaya account (not a personal one — automated accounts can be limited or banned).
+   In Telegram: name "Sahaya", photo, Settings → Privacy → Calls → Everybody, two-step verification on.
+2. https://my.telegram.org → API development tools → create an app → put `TG_API_ID`, `TG_API_HASH`, `TG_PHONE` in `.env`.
+3. `.venv\Scripts\python telegram_login.py` (type the code from the Sahaya Telegram app).
+
+Run: `.venv\Scripts\python telegram_call.py` — call the Sahaya contact from any Telegram account.
+
+During a Telegram call the caller can say **"send the details to my chat"**: `send_to_chat` sends only what they asked
+for (office card, checklist, the latest topic, or everything), built only from results found in the call. Sinhala and
+Tamil messages are translated and checked for wrong-script letters; if the check fails, the English text is sent.
+One call at a time; a second caller is declined.
+
+### Quiet mode and responsible behaviour
+- The caller's words come from Gemini Live's transcription. `QuietListener` (before the LLM) switches quiet mode on/off;
+  `QuietGate` (after the LLM) cuts off current speech and drops all of Sahaya's audio while quiet.
+- Gemini may write down the caller's words in another script (e.g. English "stop talking" as Sinhala), so phrases are
+  listed in every script. Short words like "stop" count only in sentences of three words or fewer.
+- The prompts tell Sahaya to use simple words, never ask for or repeat personal details (NIC numbers, addresses),
+  never promise outcomes, say it is an AI assistant when asked, stay on public-service topics, and give
+  emergency numbers (Police 119, Ambulance 1990) when someone is in danger.
 
 ## Run (Windows PowerShell)
 
