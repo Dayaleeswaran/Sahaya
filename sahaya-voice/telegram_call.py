@@ -314,7 +314,7 @@ async def on_message(event):
                       prefix=f"📍 {label}\n\n")
         return
     if not event.raw_text:
-        await event.reply("Please type your question, or call me to talk. 📞")
+        await event.reply("Please type your question, send a voice message 🎤, share your location 📍, or call me 📞.")
         return
     await _answer(event, event.raw_text)
 
