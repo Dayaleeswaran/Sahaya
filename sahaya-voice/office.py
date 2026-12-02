@@ -69,11 +69,38 @@ PHONE: ...
 HOURS: <one line, days in order from Monday, e.g. Mon-Fri 8:30 AM-4:15 PM; Sat-Sun closed>
 """
 
+# Same lookup but by place only, so it can run at the same time as the web search. Two wordings are sent at once
+# because Google Maps grounding sometimes returns no listing for one wording but does for the other.
+MAPS_BY_PLACE_WORDINGS = [
+    'the Divisional Secretariat (DS) office that serves residents of "{place}", Sri Lanka',
+    '"Divisional Secretariat" office for {place} in Sri Lanka (Pradeshiya Lekam Karyalaya / பிரதேச செயலகம்)',
+]
+MAPS_BY_PLACE_PROMPT = """\
+Using Google Maps, find {target}.
+(The place name may be in Sinhala, Tamil or English script.)
+Use ONLY Google Maps data. Write "unknown" for anything the listing does not show.
+Answer in exactly these lines:
+NAME: <name on Google Maps>
+ADDRESS: ...
+PHONE: ...
+HOURS: <one line, days in order from Monday, e.g. Mon-Fri 8:30 AM-4:15 PM; Sat-Sun closed>
+"""
 
 
-async def _maps_details(office: str, district: str | None, place: str) -> dict | None:
-    """Step 2: address, phone and opening hours from the office's Google Maps listing (None if no listing found)."""
-    prompt = MAPS_PROMPT.format(office=office, district=district or "its", place=place)
+_NAME_NOISE = {"divisional", "secretariat", "secretariats", "secretary", "ds", "office", "the", "of", "and", "-",
+               "sri", "lanka", "district", "pradeshiya", "lekam", "karyalaya", "town", "four", "gravets"}
+
+
+def _same_office(office: str, maps_name: str) -> bool:
+    """Does the Google Maps listing look like the office the web search named? (shared distinctive word)"""
+    words = lambda s: {w for w in re.findall(r"[a-z]+", (s or "").lower()) if w not in _NAME_NOISE and len(w) > 2}
+    return bool(words(office) & words(maps_name))
+
+async def _maps_details(office: str | None, district: str | None, place: str, wording: int = 0) -> dict | None:
+    """Address, phone and opening hours from a Google Maps listing (None if no listing found).
+    With office=None it searches by place only, so it can run alongside the web search."""
+    prompt = (MAPS_PROMPT.format(office=office, district=district or "its", place=place) if office
+              else MAPS_BY_PLACE_PROMPT.format(target=MAPS_BY_PLACE_WORDINGS[wording].format(place=place)))
     try:
         response = await asyncio.wait_for(
             _get_client().aio.models.generate_content(
@@ -157,9 +184,16 @@ async def find_office(place: str, lang: str = "en") -> dict:
     if key in _cache:
         return _cache[key]
 
+    # Start the Google Maps lookups now, in parallel with the web search (saves a few seconds per lookup).
+    maps_task = asyncio.gather(
+        *(_maps_details(None, None, place, wording=i) for i in range(len(MAPS_BY_PLACE_WORDINGS)))
+    )
+
     response = data = None
     sources: list[dict] = []
-    for attempt in range(2):  # a second try when the first answer came back without web sources
+    # One try only: contact details now come from Google Maps, so a web answer without sources is no reason to wait
+    # for a second search (it only cost time). Set OFFICE_SEARCH_TRIES=2 to bring the retry back.
+    for attempt in range(int(os.getenv("OFFICE_SEARCH_TRIES", "1"))):
         try:
             response = await asyncio.wait_for(
                 _get_client().aio.models.generate_content(
@@ -180,6 +214,7 @@ async def find_office(place: str, lang: str = "en") -> dict:
         if sources or not (data.get("status") or "").lower().startswith("found"):
             break
     if data is None:
+        maps_task.cancel()
         return {"found": False, "message": "Could not look it up right now. Suggest asking the local Grama Niladhari."}
 
     official = any(s["site"].lower().rstrip(".").endswith("gov.lk") for s in sources)
@@ -188,8 +223,14 @@ async def find_office(place: str, lang: str = "en") -> dict:
         # Without web sources we cannot show where details came from: keep the office name, drop contact details.
         data.update({"address": None, "phone": None, "hours": None})
     if status.startswith("found") and data.get("office"):
-        # Step 2: contact details from the office's Google Maps listing (what search engines show), web as fallback.
-        maps = await _maps_details(data["office"], data.get("district"), place)
+        # Contact details from the office's Google Maps listing (what search engines show), web as fallback.
+        found = [m for m in await maps_task if m]
+        # Prefer a listing whose name matches the office the web search named.
+        maps = next((m for m in found if _same_office(data["office"], m.get("name") or m["maps_title"])), None)
+        if not maps:
+            # The by-place search found no listing (it is sometimes flaky) or a different office: ask by office name.
+            logger.info(f"Maps by place gave {[m['maps_title'] for m in found]}; looking up {data['office']!r} by name")
+            maps = await _maps_details(data["office"], data.get("district"), place)
         details = {k: (maps or {}).get(k) or data.get(k) for k in ("address", "phone", "hours")}
         if maps:
             sources = [{"site": "Google Maps", "title": maps["maps_title"], "url": maps["maps_url"]}] + sources
@@ -212,9 +253,12 @@ async def find_office(place: str, lang: str = "en") -> dict:
         result = {"found": False, "ambiguous": True, "candidates": _candidates(data.get("candidates")),
                   "message": "This place name is in more than one district. Ask which district (or nearest town)."}
     else:
+        maps_task.cancel()
         result = {"found": False,
                   "message": "Could not find this place in Sri Lanka. Ask the user to repeat it or say the nearest town."}
 
+    if not maps_task.done():
+        maps_task.cancel()  # not needed (ambiguous / not found)
     logger.info(f"find_office({place!r}) ->{result.get('office') or ('ambiguous' if result.get('ambiguous') else 'not found')}"
                 f" | official source: {official}")
     _cache[key] = result
