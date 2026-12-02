@@ -12,6 +12,7 @@ import json
 import os
 import re
 import sys
+from difflib import SequenceMatcher
 
 from dotenv import load_dotenv
 from google import genai
@@ -92,9 +93,15 @@ _NAME_NOISE = {"divisional", "secretariat", "secretariats", "secretary", "ds", "
 
 
 def _same_office(office: str, maps_name: str) -> bool:
-    """Does the Google Maps listing look like the office the web search named? (shared distinctive word)"""
+    """Does the Google Maps listing look like the office the web search named? A shared distinctive word, allowing
+    small spelling differences (e.g. "Hambantota" vs "Hambanthota")."""
     words = lambda s: {w for w in re.findall(r"[a-z]+", (s or "").lower()) if w not in _NAME_NOISE and len(w) > 2}
-    return bool(words(office) & words(maps_name))
+    # "Vavuniya" and "Vavuniya South" are different offices: the direction words must agree.
+    directions = {"north", "south", "east", "west", "central"}
+    if (words(office) & directions) != (words(maps_name) & directions):
+        return False
+    return any(SequenceMatcher(None, a, b).ratio() >= 0.85 for a in words(office) for b in words(maps_name))
+
 
 async def _maps_details(office: str | None, district: str | None, place: str, wording: int = 0) -> dict | None:
     """Address, phone and opening hours from a Google Maps listing (None if no listing found).
