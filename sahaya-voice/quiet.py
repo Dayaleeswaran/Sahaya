@@ -1,0 +1,55 @@
+"""Quiet mode for the Sahaya voice bot.
+
+When the caller says "shut up", "stop talking", "be quiet" (English, Sinhala, Tamil, Singlish or Tanglish),
+Sahaya stops at once and stays silent until the caller says its name ("Sahaya") again.
+
+Two processors share one switch:
+  QuietListener  sits BEFORE the LLM and reads the caller's words (Gemini sends them upstream as TranscriptionFrame).
+  QuietGate      sits AFTER the LLM and blocks Sahaya's voice and text while quiet.
+"""
+
+import re
+
+from loguru import logger
+from pipecat.frames.frames import Frame, LLMTextFrame, OutputAudioRawFrame, TranscriptionFrame, TTSTextFrame
+from pipecat.processors.frame_processor import FrameDirection, FrameProcessor
+
+# Phrases that always mean "be quiet", wherever they appear in what the caller said.
+STOP_PHRASES = [
+    # English
+    r"shut ?up", r"stop talking", r"stop speaking", r"be quiet", r"keep quiet", r"quiet please",
+    r"please be quiet", r"don'?t talk", r"do not talk", r"stop it", r"enough talking", r"no more talking",
+    r"mute yourself", r"go quiet", r"stay quiet",
+    # Sinhala (script) and Singlish
+    r"කට වහ", r"කතා කරන්න එපා", r"කතා නොකර", r"නිශ්ශබ්ද", r"ඇති කතා කළා",
+    r"කතා\s*(?:\S+\s*)?නවත්", r"කථා\s*(?:\S+\s*)?නවත්",  # "කතා කිරීම නවත්වන්න" = stop talking
+    r"kata wah", r"katha karanna epa", r"kathaa karanna epa", r"nawaththanna", r"nawathinna", r"nishshabda",
+    # Tamil (script) and Tanglish
+    r"வாயை மூடு", r"வாய மூடு", r"பேசாதே", r"பேச வேண்டாம்", r"அமைதியாக இரு", r"அமைதியா இரு",
+    r"பேசுவதை நிறுத்து", r"பேச்சை நிறுத்து",
+    r"vaaya moodu", r"vaayai moodu", r"pesaadhe", r"pesathe", r"pesa vendam", r"amaidhiya iru", r"niruthu", r"niruththu",
+]
+# Single words that mean "be quiet" only when they are (almost) the whole sentence, e.g. "Stop." but not "bus stop".
+SHORT_STOP_WORDS = {"stop", "quiet", "silence", "enough", "hush", "shh", "shhh", "mute",
+                    "නවත්තන්න", "නවත්වන්න", "නවතින්න", "ඇති", "நிறுத்து", "நிறுத்துங்கள்", "போதும்"}
+
+# The caller says Sahaya's name (as the transcriber may spell it).
+WAKE_PATTERN = re.compile(r"(sa+h[aā]+y[aā]*|sahai|sahay|සහාය|සහය|சகாய|சஹாய|ஸஹாய)", re.IGNORECASE)
+STOP_PATTERN = re.compile("|".join(STOP_PHRASES), re.IGNORECASE)
+
+
+def _clean(text: str) -> str:
+    # Remove punctuation only: Sinhala/Tamil vowel signs are not "word" characters, so they must be kept explicitly.
+    return " ".join(re.sub(r"[.,!?;:\"“”‘’()\[\]{}…\-–—]", " ", text.lower()).split())
+
+
+def is_stop_request(text: str) -> bool:
+    cleaned = _clean(text)
+    if STOP_PATTERN.search(cleaned):
+        return True
+    words = cleaned.split()
+    return len(words) <= 3 and any(w in SHORT_STOP_WORDS for w in words)
+
+
+def is_wake_call(text: str) -> bool:
+    return bool(WAKE_PATTERN.search(text))
