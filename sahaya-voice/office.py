@@ -12,8 +12,10 @@ import json
 import os
 import re
 import sys
+import time
 from difflib import SequenceMatcher
 
+import aiohttp
 from dotenv import load_dotenv
 from google import genai
 from google.genai import types
@@ -190,11 +192,43 @@ DISTRICT: <district name>
 """
 
 
+_last_osm_call = 0.0
+
+
+async def _osm_reverse(lat: float, lon: float) -> dict | None:
+    """OpenStreetMap Nominatim reverse geocoding (free, ~1 s). Generic app name only; max 1 request per second."""
+    global _last_osm_call
+    wait = 1.0 - (time.monotonic() - _last_osm_call)
+    if wait > 0:
+        await asyncio.sleep(wait)
+    _last_osm_call = time.monotonic()
+    try:
+        async with aiohttp.ClientSession(headers={"User-Agent": "sahaya-gov-assistant/0.1"}) as session:
+            async with session.get(
+                "https://nominatim.openstreetmap.org/reverse",
+                params={"format": "jsonv2", "lat": lat, "lon": lon, "zoom": 14, "accept-language": "en"},
+                timeout=aiohttp.ClientTimeout(total=float(os.getenv("OSM_TIMEOUT", "8"))),
+            ) as resp:
+                address = (await resp.json()).get("address", {})
+    except Exception as e:
+        logger.warning(f"OpenStreetMap lookup failed: {type(e).__name__}: {e}")
+        return None
+    place = next((address[k] for k in ("village", "town", "city", "suburb", "hamlet") if address.get(k)), None)
+    district = address.get("state_district") or address.get("county")
+    if not place:
+        return None
+    return {"place": place, "district": district.removesuffix(" District") if district else None}
+
+
 async def place_from_location(lat: float, lon: float) -> dict | None:
-    """Village/town and district for a shared location (Telegram 📎 → Location), via Google Maps. None if unknown.
-    The coordinates are only used for this lookup — never stored or logged."""
+    """Village/town and district for a shared location (Telegram 📎 → Location). None if unknown.
+    OpenStreetMap first (fast), Google Maps as a fallback. The coordinates are only used for this lookup — never
+    stored or logged."""
     if not (5.8 <= lat <= 9.9 and 79.5 <= lon <= 82.0):  # roughly Sri Lanka
         return None
+    found = await _osm_reverse(lat, lon)
+    if found:
+        return found
     try:
         response = await asyncio.wait_for(
             _get_client().aio.models.generate_content(
