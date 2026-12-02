@@ -148,8 +148,33 @@ async def translate(text: str, lang: str) -> str | None:
     return None
 
 
-async def reply(user_id: str, text: str) -> str:
-    """Answer one WhatsApp text message, keeping a short per-user history."""
+TRANSCRIBE_PROMPT = """\
+Transcribe this voice message word for word. NEVER translate.
+First decide which language was actually spoken (English, Sinhala or Tamil), then write it in that language:
+- English speech -> English text (even if the speaker has a Sri Lankan accent).
+- Sinhala speech -> Sinhala script. Tamil speech -> Tamil script.
+- English words mixed into Sinhala or Tamil speech -> keep those words in English letters.
+Reply with the transcript only — no notes, no labels. If nothing clear was said, reply with an empty line."""
+
+
+async def transcribe(audio: bytes, mime_type: str = "audio/ogg") -> str | None:
+    """Text of a voice note (any of Sahaya's languages), or None if nothing clear was said."""
+    try:
+        response = await _get_client().aio.models.generate_content(
+            model=os.getenv("TRANSCRIBE_MODEL", "gemini-3.5-flash-lite"),
+            contents=[types.Part.from_bytes(data=audio, mime_type=mime_type), TRANSCRIBE_PROMPT],
+            config=types.GenerateContentConfig(temperature=0),
+        )
+        text = (response.text or "").strip()
+        return text or None
+    except Exception as e:
+        logger.error(f"Transcription failed: {type(e).__name__}: {e}")
+        return None
+
+
+async def reply(user_id: str, text: str, extra_tools: list | None = None) -> str:
+    """Answer one text message, keeping a short per-user history.
+    extra_tools: channel-specific Python functions the model may call (e.g. Telegram's call_me_back)."""
     history = _history[user_id]
     contents = list(history) + [types.Content(role="user", parts=[types.Part(text=text)])]
 
@@ -160,7 +185,8 @@ async def reply(user_id: str, text: str) -> str:
             contents=contents,
             config=types.GenerateContentConfig(
                 system_instruction=CHAT_INSTRUCTION,
-                tools=[search_gov_kb, find_office],  # google-genai calls these Python functions automatically
+                # google-genai calls these Python functions automatically
+                tools=[search_gov_kb, find_office, *(extra_tools or [])],
             ),
         )
         answer = (response.text or "").strip()

@@ -48,6 +48,17 @@ for (office card, checklist, the latest topic, or everything), built only from r
 Tamil messages are translated and checked for wrong-script letters; if the check fails, the English text is sent.
 One call at a time; a second caller is declined.
 
+More on Telegram:
+- **🎤 Voice notes** (`voice_reply.py`, `chat.transcribe`): Sahaya writes down what was said (in the language actually
+  spoken — never translated), answers with the normal chat agent, and replies in text **and** as a voice note
+  (Gemini text-to-speech, OGG/Opus).
+- **📍 Shared location** (`office.place_from_location`): 📎 → Location → the village/town and district (OpenStreetMap
+  reverse geocoding, ~1 s; Google Maps as fallback) → the normal office card. Coordinates are only sent to that lookup
+  with a generic app name — never stored or logged.
+- **📞 "Call me back"**: the chat agent has a `call_me_back` tool on Telegram only. Sahaya calls the user (rings for
+  30 s); at most one call-back per user per 10 minutes and never during another call. Outgoing calls from an automated
+  account carry a higher risk of Telegram limits — use only when the user asks.
+
 ### Quiet mode and responsible behaviour
 - The caller's words come from Gemini Live's transcription. `QuietListener` (before the LLM) switches quiet mode on/off;
   `QuietGate` (after the LLM) cuts off current speech and drops all of Sahaya's audio while quiet.

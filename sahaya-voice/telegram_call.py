@@ -9,6 +9,7 @@ Run:         .venv\\Scripts\\python telegram_call.py
 """
 
 import asyncio
+import io
 import re
 import sys
 import time
@@ -29,12 +30,15 @@ from pipecat.transports.base_input import BaseInputTransport
 from pipecat.transports.base_output import BaseOutputTransport
 from pipecat.transports.base_transport import BaseTransport, TransportParams
 from pytgcalls import PyTgCalls, filters
-from pytgcalls.types import ChatUpdate, Device, Direction, ExternalMedia, MediaStream, RecordStream, StreamFrames
+from pytgcalls.types import CallConfig, ChatUpdate, Device, Direction, ExternalMedia, MediaStream, RecordStream, StreamFrames
 from pytgcalls.types.raw import AudioParameters
 from telethon import TelegramClient, events
+from telethon.tl.types import DocumentAttributeAudio
 
 import bot
 import chat
+import office
+import voice_reply
 
 load_dotenv(override=True)
 
@@ -160,6 +164,28 @@ def _spawn(coro):
     task.add_done_callback(_tasks.discard)
 
 
+async def _connect(chat_id: int, outgoing: bool = False) -> bool:
+    """Answer an incoming call, or place a call-back, and run the Sahaya voice pipeline on it."""
+    transport = TelegramCallTransport(calls, chat_id)
+    active[chat_id] = transport
+    params = AudioParameters(CALL_RATE, 1)
+    config = CallConfig(timeout=CALLBACK_RING_SECS) if outgoing else None
+    try:
+        # Incoming: answers the call. Outgoing: rings the user and waits until they pick up (or the timeout).
+        await calls.play(chat_id, MediaStream(ExternalMedia.AUDIO, params), config=config)  # our audio = Sahaya's voice
+        await calls.record(chat_id, RecordStream(audio=True, audio_parameters=params))     # receive the caller's audio
+    except Exception as e:
+        logger.error(f"Could not {'place' if outgoing else 'answer'} the call: {type(e).__name__}: {e}")
+        active.pop(chat_id, None)
+        try:
+            await calls.leave_call(chat_id)
+        except Exception:
+            pass
+        return False
+    _spawn(_run_call(transport))
+    return True
+
+
 async def on_incoming_call(_, update: ChatUpdate):
     chat_id = update.chat_id
     if active:
@@ -169,19 +195,38 @@ async def on_incoming_call(_, update: ChatUpdate):
         except Exception as e:
             logger.debug(f"decline failed: {e}")
         return
-
     logger.info(f"Incoming Telegram call from …{str(chat_id)[-4:]}: answering")
-    transport = TelegramCallTransport(calls, chat_id)
-    active[chat_id] = transport
-    params = AudioParameters(CALL_RATE, 1)
-    try:
-        await calls.play(chat_id, MediaStream(ExternalMedia.AUDIO, params))       # answer; our audio = Sahaya's voice
-        await calls.record(chat_id, RecordStream(audio=True, audio_parameters=params))  # receive the caller's audio
-    except Exception as e:
-        logger.error(f"Could not answer the call: {type(e).__name__}: {e}")
-        active.pop(chat_id, None)
-        return
-    _spawn(_run_call(transport))
+    await _connect(chat_id)
+
+
+# ---------- "call me back" ----------
+CALLBACK_RING_SECS = 30          # give up if the user doesn't pick up
+CALLBACK_COOLDOWN_SECS = 600     # at most one call-back per user per 10 minutes (keeps the account safe from spam limits)
+_last_callback: dict[int, float] = {}
+
+
+def _callback_tool(user_id: int):
+    """A chat tool, only offered on Telegram, that lets the chat agent call this user back."""
+    async def call_me_back() -> dict:
+        """Call the user on Telegram right now so they can talk to Sahaya by voice. Use this ONLY when the user asks
+        Sahaya to call them (e.g. "call me", "can you call me?", "මට call කරන්න", "என்னை அழையுங்கள்")."""
+        if active:
+            return {"status": "busy", "message": "Sahaya is on another call. Ask the user to try again in a few minutes."}
+        last = _last_callback.get(user_id, 0.0)
+        if time.monotonic() - last < CALLBACK_COOLDOWN_SECS:
+            return {"status": "too_soon",
+                    "message": "Sahaya called this user a few minutes ago. Ask them to call Sahaya instead (📞 button)."}
+        _last_callback[user_id] = time.monotonic()
+        _spawn(_place_callback(user_id))
+        return {"status": "calling", "message": "Tell the user you are calling them now and to answer the call."}
+    return call_me_back
+
+
+async def _place_callback(user_id: int):
+    await asyncio.sleep(2)  # let the "calling you now" message arrive first
+    logger.info(f"Calling back …{str(user_id)[-4:]}")
+    if not await _connect(user_id, outgoing=True):
+        await client.send_message(user_id, "I couldn't reach you. You can call me anytime with the 📞 button.")
 
 
 async def _run_call(transport: TelegramCallTransport):
@@ -229,13 +274,49 @@ def _telegram_format(text: str) -> str:
     return re.sub(r"(?<!\*)\*([^*\n]+)\*(?!\*)", r"**\1**", text)  # WhatsApp *bold* -> Telegram **bold**
 
 
-async def on_message(event):
-    if not event.raw_text:
-        await event.reply("Please type your question, or call me to talk. 📞")
-        return
+async def _answer(event, text: str, prefix: str = "", voice: bool = False):
+    """Run the chat agent (with Telegram's call-back tool) and reply; optionally also as a voice note."""
     async with client.action(event.chat_id, "typing"):
-        answer = await chat.reply(f"tg-{event.sender_id}", event.raw_text)
-    await event.reply(_telegram_format(answer), link_preview=False)
+        answer = await chat.reply(f"tg-{event.sender_id}", text, extra_tools=[_callback_tool(event.sender_id)])
+    await event.reply(prefix + _telegram_format(answer), link_preview=False)
+    if voice:
+        async with client.action(event.chat_id, "record-audio"):
+            note = await voice_reply.speak(answer)
+        if note:
+            ogg, seconds = note
+            file = io.BytesIO(ogg)
+            file.name = "sahaya-reply.ogg"
+            await client.send_file(event.chat_id, file, voice_note=True,
+                                   attributes=[DocumentAttributeAudio(duration=seconds, voice=True)])
+
+
+async def on_message(event):
+    msg = event.message
+    if msg.voice or msg.audio:  # 🎤 voice note: understand it, answer in text and as a voice note
+        async with client.action(event.chat_id, "typing"):
+            audio = await msg.download_media(file=bytes)
+            heard = await chat.transcribe(audio, (msg.file.mime_type if msg.file else None) or "audio/ogg")
+        if not heard:
+            await event.reply("Sorry, I couldn't hear that clearly. Please try again, or type your question.")
+            return
+        logger.info(f"Voice note from …{str(event.sender_id)[-4:]}: {len(heard)} chars")
+        await _answer(event, heard, prefix=f"🎤 __{heard}__\n\n", voice=True)
+        return
+    if msg.geo:  # 📍 shared location: find the office for that spot (coordinates are not stored or logged)
+        async with client.action(event.chat_id, "typing"):
+            where = await office.place_from_location(msg.geo.lat, msg.geo.long)
+        if not where:
+            await event.reply("I couldn't tell which village or town that is. Please type the name of your village or town.")
+            return
+        logger.info("Location received")
+        label = where["place"] + (f", {where['district']} district" if where.get("district") else "")
+        await _answer(event, f"I live in {label}. Which Divisional Secretariat office should I go to?",
+                      prefix=f"📍 {label}\n\n")
+        return
+    if not event.raw_text:
+        await event.reply("Please type your question, send a voice message 🎤, share your location 📍, or call me 📞.")
+        return
+    await _answer(event, event.raw_text)
 
 
 async def main():
