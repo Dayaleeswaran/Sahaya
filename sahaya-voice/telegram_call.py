@@ -9,6 +9,7 @@ Run:         .venv\\Scripts\\python telegram_call.py
 """
 
 import asyncio
+import io
 import re
 import sys
 import time
@@ -32,9 +33,11 @@ from pytgcalls import PyTgCalls, filters
 from pytgcalls.types import CallConfig, ChatUpdate, Device, Direction, ExternalMedia, MediaStream, RecordStream, StreamFrames
 from pytgcalls.types.raw import AudioParameters
 from telethon import TelegramClient, events
+from telethon.tl.types import DocumentAttributeAudio
 
 import bot
 import chat
+import voice_reply
 
 load_dotenv(override=True)
 
@@ -270,13 +273,34 @@ def _telegram_format(text: str) -> str:
     return re.sub(r"(?<!\*)\*([^*\n]+)\*(?!\*)", r"**\1**", text)  # WhatsApp *bold* -> Telegram **bold**
 
 
-async def _answer(event, text: str, prefix: str = ""):
-    """Run the chat agent (with Telegram's call-back tool) and reply."""
+async def _answer(event, text: str, prefix: str = "", voice: bool = False):
+    """Run the chat agent (with Telegram's call-back tool) and reply; optionally also as a voice note."""
     async with client.action(event.chat_id, "typing"):
         answer = await chat.reply(f"tg-{event.sender_id}", text, extra_tools=[_callback_tool(event.sender_id)])
     await event.reply(prefix + _telegram_format(answer), link_preview=False)
+    if voice:
+        async with client.action(event.chat_id, "record-audio"):
+            note = await voice_reply.speak(answer)
+        if note:
+            ogg, seconds = note
+            file = io.BytesIO(ogg)
+            file.name = "sahaya-reply.ogg"
+            await client.send_file(event.chat_id, file, voice_note=True,
+                                   attributes=[DocumentAttributeAudio(duration=seconds, voice=True)])
+
 
 async def on_message(event):
+    msg = event.message
+    if msg.voice or msg.audio:  # 🎤 voice note: understand it, answer in text and as a voice note
+        async with client.action(event.chat_id, "typing"):
+            audio = await msg.download_media(file=bytes)
+            heard = await chat.transcribe(audio, (msg.file.mime_type if msg.file else None) or "audio/ogg")
+        if not heard:
+            await event.reply("Sorry, I couldn't hear that clearly. Please try again, or type your question.")
+            return
+        logger.info(f"Voice note from …{str(event.sender_id)[-4:]}: {len(heard)} chars")
+        await _answer(event, heard, prefix=f"🎤 __{heard}__\n\n", voice=True)
+        return
     if not event.raw_text:
         await event.reply("Please type your question, or call me to talk. 📞")
         return
