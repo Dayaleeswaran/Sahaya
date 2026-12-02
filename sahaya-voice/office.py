@@ -181,6 +181,43 @@ def _source_summary(maps: bool, official: bool, sources: list[dict]) -> str:
     return " and ".join(parts) if parts else "no source pages were found"
 
 
+LOCATION_PROMPT = """\
+Using Google Maps, what is the village or town at the user's location (latitude {lat:.5f}, longitude {lon:.5f}) in
+Sri Lanka, and which district is it in? Use ONLY Google Maps data. Write "unknown" if you can't tell.
+Answer in exactly these lines:
+PLACE: <village or town name in English>
+DISTRICT: <district name>
+"""
+
+
+async def place_from_location(lat: float, lon: float) -> dict | None:
+    """Village/town and district for a shared location (Telegram 📎 → Location), via Google Maps. None if unknown.
+    The coordinates are only used for this lookup — never stored or logged."""
+    if not (5.8 <= lat <= 9.9 and 79.5 <= lon <= 82.0):  # roughly Sri Lanka
+        return None
+    try:
+        response = await asyncio.wait_for(
+            _get_client().aio.models.generate_content(
+                model=os.getenv("SEARCH_MODEL", "gemini-3.5-flash-lite"),
+                contents=LOCATION_PROMPT.format(lat=lat, lon=lon),
+                config=types.GenerateContentConfig(
+                    tools=[types.Tool(google_maps=types.GoogleMaps())],
+                    tool_config=types.ToolConfig(retrieval_config=types.RetrievalConfig(
+                        lat_lng=types.LatLng(latitude=lat, longitude=lon))),
+                    temperature=0,
+                ),
+            ),
+            timeout=float(os.getenv("OFFICE_SEARCH_TIMEOUT", "15")),
+        )
+        fields = _parse_lines(response.text, require_status=False)
+    except Exception as e:
+        logger.warning(f"Location lookup failed: {type(e).__name__}: {e}")
+        return None
+    if not fields.get("place"):
+        return None
+    return {"place": fields["place"], "district": fields.get("district")}
+
+
 async def find_office(place: str, lang: str = "en") -> dict:
     """Find the Divisional Secretariat office responsible for any village, town or city in Sri Lanka, with its
     address, phone number, opening hours and the web sources. Call this when the user asks which office to go to,
