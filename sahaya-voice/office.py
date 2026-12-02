@@ -58,6 +58,42 @@ def _get_client() -> genai.Client:
     return _client
 
 
+MAPS_PROMPT = """\
+Using Google Maps, find the listing for "{office}" in {district} district, Sri Lanka
+(the Divisional Secretariat that serves residents of "{place}").
+Use ONLY Google Maps data. Write "unknown" for anything the listing does not show.
+Answer in exactly these lines:
+NAME: <name on Google Maps>
+ADDRESS: ...
+PHONE: ...
+HOURS: <one line, days in order from Monday, e.g. Mon-Fri 8:30 AM-4:15 PM; Sat-Sun closed>
+"""
+
+
+
+async def _maps_details(office: str, district: str | None, place: str) -> dict | None:
+    """Step 2: address, phone and opening hours from the office's Google Maps listing (None if no listing found)."""
+    prompt = MAPS_PROMPT.format(office=office, district=district or "its", place=place)
+    try:
+        response = await asyncio.wait_for(
+            _get_client().aio.models.generate_content(
+                model=os.getenv("SEARCH_MODEL", "gemini-3.5-flash-lite"),
+                contents=prompt,
+                config=types.GenerateContentConfig(tools=[types.Tool(google_maps=types.GoogleMaps())], temperature=0),
+            ),
+            timeout=float(os.getenv("OFFICE_SEARCH_TIMEOUT", "15")),
+        )
+        chunks = response.candidates[0].grounding_metadata.grounding_chunks or []
+    except Exception as e:
+        logger.warning(f"Maps lookup for {office!r} failed: {type(e).__name__}: {e}")
+        return None
+    listing = next((ch.maps for ch in chunks if getattr(ch, "maps", None) and ch.maps.uri), None)
+    if listing is None:
+        return None  # no Google Maps listing behind the answer: don't trust its details
+    fields = _parse_lines(response.text, require_status=False)
+    return {**fields, "maps_title": (listing.title or "").removesuffix(" - Google Maps"), "maps_url": listing.uri}
+
+
 def _parse_lines(text: str, require_status: bool = True) -> dict:
     fields = {}
     for line in (text or "").splitlines():
@@ -94,6 +130,16 @@ def _sources(response) -> list[dict]:
             seen.add(name)
             out.append({"site": name, "title": web.title, "url": web.uri})
     return out[:5]
+
+
+def _source_summary(maps: bool, official: bool, sources: list[dict]) -> str:
+    parts = ["Google Maps listing"] if maps else []
+    web = [s["site"] for s in sources if s["site"] != "Google Maps"]
+    if official:
+        parts.append("the official government website (ds.gov.lk)")
+    elif web:
+        parts.append("websites: " + ", ".join(web[:3]))
+    return " and ".join(parts) if parts else "no source pages were found"
 
 
 async def find_office(place: str, lang: str = "en") -> dict:
@@ -142,18 +188,24 @@ async def find_office(place: str, lang: str = "en") -> dict:
         # Without web sources we cannot show where details came from: keep the office name, drop contact details.
         data.update({"address": None, "phone": None, "hours": None})
     if status.startswith("found") and data.get("office"):
+        # Step 2: contact details from the office's Google Maps listing (what search engines show), web as fallback.
+        maps = await _maps_details(data["office"], data.get("district"), place)
+        details = {k: (maps or {}).get(k) or data.get(k) for k in ("address", "phone", "hours")}
+        if maps:
+            sources = [{"site": "Google Maps", "title": maps["maps_title"], "url": maps["maps_url"]}] + sources
         result = {
             "found": True,
             "place": data.get("place") or place,
             "district": data.get("district"),
             "office": data.get("office"),
-            "address": data.get("address"),
-            "phone": data.get("phone"),
-            "hours": data.get("hours"),
-            "map_link": "https://www.google.com/maps/search/?api=1&query="
+            "maps_listing_name": maps["maps_title"] if maps else None,
+            **details,
+            "map_link": maps["maps_url"] if maps else "https://www.google.com/maps/search/?api=1&query="
                         + "+".join(f"{data.get('office')} {data.get('district') or ''} Sri Lanka".split()),
             "sources": sources,
             "official_source": official,
+            # Say this exactly — never claim an official source that isn't listed here.
+            "source_summary": _source_summary(bool(maps), official, sources),
             "note": CONFIRM_NOTE,
         }
     elif status.startswith("ambiguous") and _candidates(data.get("candidates")):
