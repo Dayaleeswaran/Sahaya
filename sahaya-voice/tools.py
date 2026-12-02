@@ -196,6 +196,18 @@ class CallContext:
             self.order.remove((kind, key))
         self.order.append((kind, key))
 
+    def pick(self, what: str) -> "CallContext":
+        """Only the details the caller asked for: latest item, latest office, latest service, or everything."""
+        if what == "all":
+            items = list(self.order)
+        else:
+            kinds = {"office": ("office",), "service": ("service",)}.get(what, ("office", "service"))
+            items = [next(((k, key) for k, key in reversed(self.order) if k in kinds), None)]
+            items = [i for i in items if i]
+        picked = CallContext()
+        for kind, key in items:
+            picked.remember(kind, key, (self.services if kind == "service" else self.offices)[key])
+        return picked
 
 
 DETAILS_HEADER = {
@@ -256,17 +268,25 @@ async def _deliver(ctx: CallContext, body: str, lang: str):
 
 async def _send_to_chat_handler(params: FunctionCallParams, ctx: CallContext):
     lang = params.arguments.get("lang", "en")
-    if not ctx.services and not ctx.offices:
-        result = {"sent": False, "reason": "Nothing has been found in this call yet, so there is nothing to send."}
-    elif lang == "en":
-        await _deliver(ctx, format_details(ctx), "en")
-        result = {"sent": True}
+    what = params.arguments.get("what", "latest")
+    picked = ctx.pick(what)  # only what the caller asked for — not the whole call
+    if not picked.order:
+        reason = ("Nothing has been found in this call yet, so there is nothing to send." if not ctx.order
+                  else f"No {what} details were found in this call yet.")
+        result = {"sent": False, "reason": reason}
     else:
-        # Translation takes ~10 s: send in the background so the caller isn't left waiting in silence.
-        task = asyncio.create_task(_deliver(ctx, format_details(ctx), lang))
-        _background.add(task)
-        task.add_done_callback(_background.discard)
-        result = {"sent": True, "note": "The message is on its way and will arrive in the chat in a few seconds."}
+        picked.send = ctx.send
+        sending = [f"{k}: {key}" for k, key in picked.order]
+        if lang == "en":
+            await _deliver(picked, format_details(picked), "en")
+            result = {"sent": True, "sent_items": sending}
+        else:
+            # Translation takes ~10 s: send in the background so the caller isn't left waiting in silence.
+            task = asyncio.create_task(_deliver(picked, format_details(picked), lang))
+            _background.add(task)
+            task.add_done_callback(_background.discard)
+            result = {"sent": True, "sent_items": sending,
+                      "note": "The message is on its way and will arrive in the chat in a few seconds."}
     await params.result_callback(result)
 
 
@@ -292,12 +312,23 @@ def make_tools(ctx: CallContext) -> ToolsSchema:
         tools.append(FunctionSchema(
             name="send_to_chat",
             description=(
-                "Send the details found in this call (service checklist and office details) as a message to the "
-                "caller's chat. Call it when the caller asks to send, text or message the details to their chat."
+                "Send ONLY the details the caller asks for as a message to their chat. Call it when the caller asks to "
+                "send, text or message something to their chat. Choose 'what' from the caller's words."
             ),
-            properties={"lang": {"type": "string", "enum": ["si", "ta", "en"],
-                                 "description": "Language the caller is speaking: si=Sinhala, ta=Tamil, en=English."}},
-            required=["lang"],
+            properties={
+                "what": {
+                    "type": "string",
+                    "enum": ["latest", "office", "service", "all"],
+                    "description": (
+                        "office = office address/phone/hours/location; service = the steps/documents/checklist; "
+                        "all = only if they ask for everything / all the details; latest = they just say "
+                        "'send the details' or 'send that' (the last thing discussed)."
+                    ),
+                },
+                "lang": {"type": "string", "enum": ["si", "ta", "en"],
+                         "description": "Language the caller is speaking: si=Sinhala, ta=Tamil, en=English."},
+            },
+            required=["what", "lang"],
             handler=send,
         ))
     return ToolsSchema(standard_tools=tools)

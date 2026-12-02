@@ -185,10 +185,14 @@ async def on_incoming_call(_, update: ChatUpdate):
 
 
 async def _run_call(transport: TelegramCallTransport):
+    async def send_chat(text: str):
+        """'Send the details to my chat': message the caller in the same Telegram chat."""
+        await client.send_message(transport.chat_id, _telegram_format(text), link_preview=False)
+
     try:
         await bot.run_bot(
             transport,
-            SimpleNamespace(handle_sigint=False, body={"telegram_chat_id": transport.chat_id}),
+            SimpleNamespace(handle_sigint=False, body={"telegram_chat_id": transport.chat_id, "send_chat": send_chat}),
         )
     except Exception as e:
         logger.error(f"Voice pipeline ended with an error: {type(e).__name__}: {e}")
