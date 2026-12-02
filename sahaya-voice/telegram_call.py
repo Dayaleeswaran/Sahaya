@@ -29,7 +29,7 @@ from pipecat.transports.base_input import BaseInputTransport
 from pipecat.transports.base_output import BaseOutputTransport
 from pipecat.transports.base_transport import BaseTransport, TransportParams
 from pytgcalls import PyTgCalls, filters
-from pytgcalls.types import ChatUpdate, Device, Direction, ExternalMedia, MediaStream, RecordStream, StreamFrames
+from pytgcalls.types import CallConfig, ChatUpdate, Device, Direction, ExternalMedia, MediaStream, RecordStream, StreamFrames
 from pytgcalls.types.raw import AudioParameters
 from telethon import TelegramClient, events
 
@@ -160,20 +160,27 @@ def _spawn(coro):
     task.add_done_callback(_tasks.discard)
 
 
-async def _connect(chat_id: int) -> bool:
-    """Answer an incoming call and run the Sahaya voice pipeline on it."""
+async def _connect(chat_id: int, outgoing: bool = False) -> bool:
+    """Answer an incoming call, or place a call-back, and run the Sahaya voice pipeline on it."""
     transport = TelegramCallTransport(calls, chat_id)
     active[chat_id] = transport
     params = AudioParameters(CALL_RATE, 1)
+    config = CallConfig(timeout=CALLBACK_RING_SECS) if outgoing else None
     try:
-        await calls.play(chat_id, MediaStream(ExternalMedia.AUDIO, params))       # answer; our audio = Sahaya's voice
-        await calls.record(chat_id, RecordStream(audio=True, audio_parameters=params))  # receive the caller's audio
+        # Incoming: answers the call. Outgoing: rings the user and waits until they pick up (or the timeout).
+        await calls.play(chat_id, MediaStream(ExternalMedia.AUDIO, params), config=config)  # our audio = Sahaya's voice
+        await calls.record(chat_id, RecordStream(audio=True, audio_parameters=params))     # receive the caller's audio
     except Exception as e:
-        logger.error(f"Could not answer the call: {type(e).__name__}: {e}")
+        logger.error(f"Could not {'place' if outgoing else 'answer'} the call: {type(e).__name__}: {e}")
         active.pop(chat_id, None)
+        try:
+            await calls.leave_call(chat_id)
+        except Exception:
+            pass
         return False
     _spawn(_run_call(transport))
     return True
+
 
 async def on_incoming_call(_, update: ChatUpdate):
     chat_id = update.chat_id
@@ -186,6 +193,36 @@ async def on_incoming_call(_, update: ChatUpdate):
         return
     logger.info(f"Incoming Telegram call from …{str(chat_id)[-4:]}: answering")
     await _connect(chat_id)
+
+
+# ---------- "call me back" ----------
+CALLBACK_RING_SECS = 30          # give up if the user doesn't pick up
+CALLBACK_COOLDOWN_SECS = 600     # at most one call-back per user per 10 minutes (keeps the account safe from spam limits)
+_last_callback: dict[int, float] = {}
+
+
+def _callback_tool(user_id: int):
+    """A chat tool, only offered on Telegram, that lets the chat agent call this user back."""
+    async def call_me_back() -> dict:
+        """Call the user on Telegram right now so they can talk to Sahaya by voice. Use this ONLY when the user asks
+        Sahaya to call them (e.g. "call me", "can you call me?", "මට call කරන්න", "என்னை அழையுங்கள்")."""
+        if active:
+            return {"status": "busy", "message": "Sahaya is on another call. Ask the user to try again in a few minutes."}
+        last = _last_callback.get(user_id, 0.0)
+        if time.monotonic() - last < CALLBACK_COOLDOWN_SECS:
+            return {"status": "too_soon",
+                    "message": "Sahaya called this user a few minutes ago. Ask them to call Sahaya instead (📞 button)."}
+        _last_callback[user_id] = time.monotonic()
+        _spawn(_place_callback(user_id))
+        return {"status": "calling", "message": "Tell the user you are calling them now and to answer the call."}
+    return call_me_back
+
+
+async def _place_callback(user_id: int):
+    await asyncio.sleep(2)  # let the "calling you now" message arrive first
+    logger.info(f"Calling back …{str(user_id)[-4:]}")
+    if not await _connect(user_id, outgoing=True):
+        await client.send_message(user_id, "I couldn't reach you. You can call me anytime with the 📞 button.")
 
 
 async def _run_call(transport: TelegramCallTransport):
@@ -234,9 +271,9 @@ def _telegram_format(text: str) -> str:
 
 
 async def _answer(event, text: str, prefix: str = ""):
-    """Run the chat agent and reply."""
+    """Run the chat agent (with Telegram's call-back tool) and reply."""
     async with client.action(event.chat_id, "typing"):
-        answer = await chat.reply(f"tg-{event.sender_id}", text)
+        answer = await chat.reply(f"tg-{event.sender_id}", text, extra_tools=[_callback_tool(event.sender_id)])
     await event.reply(prefix + _telegram_format(answer), link_preview=False)
 
 async def on_message(event):
