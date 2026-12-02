@@ -3,6 +3,7 @@ import Lenis from 'lenis'
 import 'lenis/dist/lenis.css'
 import GateIntro from './GateIntro.jsx'
 import Home from './Home.jsx'
+import WhatsAppFab from './WhatsAppFab.jsx'
 
 export default function App() {
   const homeRef = useRef(null)
@@ -41,6 +42,7 @@ export default function App() {
     <>
       <Home homeRef={homeRef} entered={entered} />
       {!entered && <GateIntro homeRef={homeRef} onEnter={onEnter} />}
+      {entered && <WhatsAppFab />}
     </>
   )
 }
