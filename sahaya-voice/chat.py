@@ -6,6 +6,7 @@ Local test:  python chat.py "mage NIC eka nathi una, mokada karanna one?"
 import asyncio
 import logging
 import os
+import re
 import sys
 from collections import defaultdict, deque
 
@@ -45,6 +46,55 @@ def _get_client() -> genai.Client:
     return _client
 
 
+def _whatsapp_format(text: str) -> str:
+    """Turn Markdown into WhatsApp style: **bold** -> *bold*, headings -> bold lines, '* item' -> '• item'."""
+    text = re.sub(r"\*\*(.+?)\*\*", r"*\1*", text)
+    text = re.sub(r"^#{1,6}\s*(.+)$", r"*\1*", text, flags=re.MULTILINE)
+    text = re.sub(r"^\s*[*-]\s+", "• ", text, flags=re.MULTILINE)
+    return text
+
+
+STYLE_PROMPT = """\
+The user wrote this WhatsApp message:
+<<<{user}>>>
+
+Rewrite the assistant reply below so ALL of it is in exactly the same language and letters as the user's message:
+- Sinhala script -> Sinhala script. Tamil script -> Tamil script.
+- Singlish (Sinhala words in English letters) -> Singlish. Tanglish (Tamil words in English letters) -> Tanglish.
+- Plain English -> return the reply unchanged.
+Translate every sentence, step, document name and note. Keep office names, place names, "NIC", phone numbers,
+opening hours, links, emoji, the source names (e.g. "Google Maps") and the *bold* / numbered / • list formatting
+exactly. Do not add or remove any facts.
+Return only the rewritten reply.
+
+Assistant reply:
+<<<{reply}>>>"""
+
+_SI = re.compile(r"[඀-෿]")
+_TA = re.compile(r"[஀-௿]")
+
+
+def _needs_style_pass(user_text: str, answer: str) -> bool:
+    """Skip the extra step when it can't change anything: a script message whose reply is already in that script."""
+    if _SI.search(user_text) or _TA.search(user_text):
+        words = re.findall(r"[A-Za-z]{3,}", re.sub(r"https?://\S+", "", answer))
+        return len(words) > 12  # many English words left in a Sinhala/Tamil reply
+    return True  # Latin letters: could be English, Singlish or Tanglish — let the model decide
+
+
+async def _match_style(user_text: str, answer: str) -> str:
+    try:
+        response = await _get_client().aio.models.generate_content(
+            model=os.getenv("STYLE_MODEL", "gemini-3.5-flash-lite"),
+            contents=STYLE_PROMPT.format(user=user_text, reply=answer),
+            config=types.GenerateContentConfig(temperature=0),
+        )
+        return (response.text or "").strip() or answer
+    except Exception as e:
+        logger.warning(f"Style pass skipped: {e}")
+        return answer
+
+
 async def reply(user_id: str, text: str) -> str:
     """Answer one WhatsApp text message, keeping a short per-user history."""
     history = _history[user_id]
@@ -60,7 +110,10 @@ async def reply(user_id: str, text: str) -> str:
                 tools=[search_gov_kb, find_office],  # google-genai calls these Python functions automatically
             ),
         )
-        answer = (response.text or "").strip() or FALLBACK_REPLY
+        answer = (response.text or "").strip()
+        if answer and _needs_style_pass(text, answer):
+            answer = await _match_style(text, answer)  # the fast model tends to paste English records as-is
+        answer = _whatsapp_format(answer) or FALLBACK_REPLY
     except Exception as e:
         logger.error(f"Chat model error: {e}")
         return FALLBACK_REPLY
