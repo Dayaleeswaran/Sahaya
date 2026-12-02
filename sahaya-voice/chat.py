@@ -52,7 +52,8 @@ async def reply(user_id: str, text: str) -> str:
 
     try:
         response = await _get_client().aio.models.generate_content(
-            model=os.getenv("CHAT_MODEL", "gemini-3.8-flash"),
+            # flash-lite answers in seconds; gemini-3.8-flash was taking 1-2+ minutes per reply.
+            model=os.getenv("CHAT_MODEL", "gemini-3.5-flash-lite"),
             contents=contents,
             config=types.GenerateContentConfig(
                 system_instruction=CHAT_INSTRUCTION,
