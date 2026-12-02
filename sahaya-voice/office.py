@@ -1,0 +1,175 @@
+"""find_office: look up the Divisional Secretariat for ANY village, town or city in Sri Lanka with a live Google Search.
+
+Gemini searches the web (Google Search grounding) and returns only what the results say. We add the sources and
+mark whether any of them is an official government site (*.gov.lk). Nothing is guessed: missing details stay null.
+Shared by the voice bot (tools.py) and WhatsApp chat (chat.py).
+
+Local test:  python office.py Dalugama
+"""
+
+import asyncio
+import json
+import os
+import re
+import sys
+
+from dotenv import load_dotenv
+from google import genai
+from google.genai import types
+from loguru import logger
+
+load_dotenv(override=True)
+
+CONFIRM_NOTE = "Found with a web search. Please call the office to confirm before you travel."
+_client: genai.Client | None = None
+_cache: dict[str, dict] = {}
+
+# Plain labelled lines (not JSON): Gemini only attaches its web sources to normal text answers.
+SEARCH_PROMPT = """\
+A person in Sri Lanka lives in "{place}". (The name may be in Sinhala, Tamil or English script, or spelled the way
+it sounds.) Search the web and find the Divisional Secretariat (DS / Pradeshiya Lekam Karyalaya / பிரதேச செயலகம்)
+responsible for residents of that place — by where the person lives, not the nearest building — with its address,
+phone number and opening hours. Prefer official sources: *.gov.lk, District and Divisional Secretariat websites.
+
+Use ONLY facts from the search results. Write "unknown" for anything not found. Never guess a phone number,
+address or opening hours. If the place name is in more than one district and you cannot tell which, use
+STATUS: ambiguous and list the options. If it is not a place in Sri Lanka, use STATUS: not_found.
+
+Cite the sources you used. Answer in exactly these lines, then a last line SOURCES: with the websites:
+STATUS: found | ambiguous | not_found
+PLACE: <place name in English>
+DISTRICT: ...
+OFFICE: <name> Divisional Secretariat
+ADDRESS: ...
+PHONE: ...
+HOURS: ...
+CANDIDATES: <place> (<district>) - <office>; <place> (<district>) - <office>
+"""
+
+
+def _get_client() -> genai.Client:
+    global _client
+    if _client is None:
+        if os.getenv("USE_VERTEX", "true").lower() == "true":
+            _client = genai.Client(vertexai=True, project=os.environ["GOOGLE_CLOUD_PROJECT"],
+                                   location=os.getenv("CHAT_LOCATION", "global"))
+        else:
+            _client = genai.Client(api_key=os.environ["GOOGLE_API_KEY"])
+    return _client
+
+
+def _parse_lines(text: str, require_status: bool = True) -> dict:
+    fields = {}
+    for line in (text or "").splitlines():
+        m = re.match(r"\s*\**\s*([A-Z]+)\s*\**\s*:\s*(.*)", line)
+        if m:
+            value = m.group(2).strip().strip("*").strip()
+            fields[m.group(1).lower()] = None if value.lower() in {"", "unknown", "n/a", "none", "null"} else value
+    if require_status and "status" not in fields:
+        raise ValueError(f"unexpected search answer: {text[:120]!r}")
+    return fields
+
+
+def _candidates(raw: str | None) -> list[dict]:
+    out = []
+    for part in (raw or "").split(";"):
+        m = re.match(r"\s*(.+?)\s*\((.+?)\)\s*-\s*(.+?)\s*$", part)
+        if m:
+            out.append({"place": m.group(1), "district": m.group(2), "office": m.group(3)})
+    return out[:5]
+
+
+def _sources(response) -> list[dict]:
+    seen, out = set(), []
+    try:
+        chunks = response.candidates[0].grounding_metadata.grounding_chunks or []
+    except (AttributeError, IndexError, TypeError):
+        return out
+    for chunk in chunks:
+        web = getattr(chunk, "web", None)
+        if not web:
+            continue
+        name = web.domain or web.title or ""
+        if name and name not in seen:
+            seen.add(name)
+            out.append({"site": name, "title": web.title, "url": web.uri})
+    return out[:5]
+
+
+async def find_office(place: str, lang: str = "en") -> dict:
+    """Find the Divisional Secretariat office responsible for any village, town or city in Sri Lanka, with its
+    address, phone number, opening hours and the web sources. Call this when the user asks which office to go to,
+    where their DS office is, or how to contact it. Ask for their village or town first if they have not said it.
+
+    Args:
+        place: The village, town or city where the user lives, exactly as they said it (any language or spelling).
+        lang: Language the user is using: "si" (Sinhala), "ta" (Tamil) or "en" (English).
+    """
+    key = " ".join(place.lower().split())
+    if not key:
+        return {"found": False, "message": "No place given. Ask the user which village or town they live in."}
+    if key in _cache:
+        return _cache[key]
+
+    response = data = None
+    sources: list[dict] = []
+    for attempt in range(2):  # a second try when the first answer came back without web sources
+        try:
+            response = await asyncio.wait_for(
+                _get_client().aio.models.generate_content(
+                    # flash-lite: ~2-4 s per grounded search (flash models took 15-40 s), fast enough for a call.
+                    model=os.getenv("SEARCH_MODEL", "gemini-3.5-flash-lite"),
+                    contents=SEARCH_PROMPT.format(place=place),
+                    config=types.GenerateContentConfig(
+                        tools=[types.Tool(google_search=types.GoogleSearch())], temperature=0
+                    ),
+                ),
+                timeout=float(os.getenv("OFFICE_SEARCH_TIMEOUT", "15")),
+            )
+            data = _parse_lines(response.text)
+        except Exception as e:
+            logger.error(f"find_office({place!r}) attempt {attempt + 1} failed: {type(e).__name__}: {e}")
+            continue
+        sources = _sources(response)
+        if sources or not (data.get("status") or "").lower().startswith("found"):
+            break
+    if data is None:
+        return {"found": False, "message": "Could not look it up right now. Suggest asking the local Grama Niladhari."}
+
+    official = any(s["site"].lower().rstrip(".").endswith("gov.lk") for s in sources)
+    status = (data.get("status") or "").lower()
+    if not sources:
+        # Without web sources we cannot show where details came from: keep the office name, drop contact details.
+        data.update({"address": None, "phone": None, "hours": None})
+    if status.startswith("found") and data.get("office"):
+        result = {
+            "found": True,
+            "place": data.get("place") or place,
+            "district": data.get("district"),
+            "office": data.get("office"),
+            "address": data.get("address"),
+            "phone": data.get("phone"),
+            "hours": data.get("hours"),
+            "map_link": "https://www.google.com/maps/search/?api=1&query="
+                        + "+".join(f"{data.get('office')} {data.get('district') or ''} Sri Lanka".split()),
+            "sources": sources,
+            "official_source": official,
+            "note": CONFIRM_NOTE,
+        }
+    elif status.startswith("ambiguous") and _candidates(data.get("candidates")):
+        result = {"found": False, "ambiguous": True, "candidates": _candidates(data.get("candidates")),
+                  "message": "This place name is in more than one district. Ask which district (or nearest town)."}
+    else:
+        result = {"found": False,
+                  "message": "Could not find this place in Sri Lanka. Ask the user to repeat it or say the nearest town."}
+
+    logger.info(f"find_office({place!r}) ->{result.get('office') or ('ambiguous' if result.get('ambiguous') else 'not found')}"
+                f" | official source: {official}")
+    _cache[key] = result
+    return result
+
+
+if __name__ == "__main__":
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(encoding="utf-8", errors="replace")
+    print(json.dumps(asyncio.run(find_office(" ".join(sys.argv[1:]) or "Dalugama")), ensure_ascii=False, indent=2))
