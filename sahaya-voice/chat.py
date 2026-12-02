@@ -8,6 +8,7 @@ import logging
 import os
 import re
 import sys
+import unicodedata
 from collections import defaultdict, deque
 
 from dotenv import load_dotenv
@@ -93,6 +94,58 @@ async def _match_style(user_text: str, answer: str) -> str:
     except Exception as e:
         logger.warning(f"Style pass skipped: {e}")
         return answer
+
+
+TRANSLATE_PROMPT = """\
+You are translating a WhatsApp/Telegram message for a Sri Lankan citizen into {language}.
+Translate every sentence and label (steps, document names, "Documents:", "Office:", "Source:", the note about
+calling to confirm). Keep exactly as they are: office names, place names, "NIC", phone numbers, opening hours,
+links, emoji, source names like "Google Maps" or "ds.gov.lk", and the *bold* / numbered / • list formatting.
+Do not add or remove any facts. Reply with the translated message only — no quotes, no explanations.
+
+Message to translate:
+{text}"""
+
+
+_SCRIPT = {"si": (0x0D80, 0x0DFF), "ta": (0x0B80, 0x0BFF)}
+
+
+def _clean_script(text: str, lang: str) -> bool:
+    """True if every letter is Latin, Sinhala or Tamil (office names can contain either Sri Lankan script).
+    Catches flash-lite slips such as Arabic, Telugu, Malayalam or Myanmar letters inside a Sinhala/Tamil word."""
+    def ok(c: str) -> bool:
+        cp = ord(c)
+        return (
+            cp < 0x0250                              # Latin incl. accents
+            or any(lo <= cp <= hi for lo, hi in _SCRIPT.values())
+            or 0xFE00 <= cp <= 0xFE0F                # emoji variation selectors (e.g. in 🗺️)
+            or c in "‌‍"                   # joiners used in Sinhala
+            or unicodedata.category(c)[0] not in "LM"  # digits, punctuation, symbols, emoji
+        )
+    return all(ok(c) for c in text) and "_" not in re.sub(r"https?://\S+", "", text)
+
+
+async def translate(text: str, lang: str) -> str | None:
+    """Translate a details message into Sinhala ("si") or Tamil ("ta") script.
+    Returns None if no clean translation could be made (the caller then sends the English text)."""
+    language = {"si": "Sinhala (Sinhala script)", "ta": "Tamil (Tamil script)"}.get(lang)
+    if not language:
+        return text
+    for attempt in range(2):
+        try:
+            response = await _get_client().aio.models.generate_content(
+                # gemini-3.5-flash: clean Sinhala/Tamil in ~10 s; flash-lite was faster but mixed in other scripts.
+                model=os.getenv("TRANSLATE_MODEL", "gemini-3.5-flash"),
+                contents=TRANSLATE_PROMPT.format(language=language, text=text),
+                config=types.GenerateContentConfig(temperature=0),
+            )
+            out = (response.text or "").strip().removeprefix("<<<").removesuffix(">>>").strip()
+            if out and _clean_script(out, lang):
+                return out
+            logger.warning(f"Translation attempt {attempt + 1} had letters from other scripts; retrying")
+        except Exception as e:
+            logger.warning(f"Translation attempt {attempt + 1} failed: {e}")
+    return None
 
 
 async def reply(user_id: str, text: str) -> str:

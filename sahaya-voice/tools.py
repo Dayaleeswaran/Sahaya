@@ -198,6 +198,78 @@ class CallContext:
 
 
 
+DETAILS_HEADER = {
+    "en": "📋 *Details from your call with Sahaya*",
+    "si": "📋 *Sahaya සමඟ ඔබේ ඇමතුමේ විස්තර*",
+    "ta": "📋 *Sahaya உடனான உங்கள் அழைப்பின் விவரங்கள்*",
+}
+
+
+def format_details(ctx: CallContext) -> str:
+    """The chat message body, built ONLY from results found during the call (no AI-written facts)."""
+    parts = []
+    for kind, key in ctx.order:
+        if kind == "office":
+            parts.append(_office_block(ctx.offices[key]))
+            continue
+        s = ctx.services[key]
+        lines = [f"*{s['service']}*"]
+        lines += [f"{i}. {step}" for i, step in enumerate(s.get("steps", []), 1)]
+        if s.get("documents"):
+            lines.append("Documents:")
+            lines += [f"• {d}" for d in s["documents"]]
+        if s.get("office"):
+            lines.append(f"Office: {s['office']}")
+        lines.append(f"Source: {s.get('source')}")
+        parts.append("\n".join(lines))
+    return "\n\n".join(parts)
+
+
+def _office_block(o: dict) -> str:
+    lines = [f"*{o['office']}*" + (f" ({o['district']} district)" if o.get("district") else "")]
+    for icon, key in (("📍", "address"), ("📞", "phone"), ("🕘", "hours"), ("🗺️", "map_link")):
+        if o.get(key):
+            lines.append(f"{icon} {o[key]}")
+    lines.append(f"Source: {o.get('source_summary')}")
+    lines.append(o.get("note") or "Please call the office to confirm before you travel.")
+    return "\n".join(lines)
+
+
+_background: set[asyncio.Task] = set()
+
+
+async def _deliver(ctx: CallContext, body: str, lang: str):
+    """Translate (Sinhala/Tamil) and send. A failed or messy translation falls back to the English text."""
+    text, used = body, "en"
+    if lang in ("si", "ta"):
+        from chat import translate  # local import: chat imports this module
+        translated = await translate(body, lang)
+        if translated:
+            text, used = translated, lang
+    header = DETAILS_HEADER[used]  # fixed header, never machine-translated
+    try:
+        await ctx.send(header + "\n\n" + text)
+        logger.info(f"send_to_chat: sent {len(ctx.services)} service(s), {len(ctx.offices)} office(s) in {used}")
+    except Exception as e:
+        logger.error(f"send_to_chat failed: {type(e).__name__}: {e}")
+
+
+async def _send_to_chat_handler(params: FunctionCallParams, ctx: CallContext):
+    lang = params.arguments.get("lang", "en")
+    if not ctx.services and not ctx.offices:
+        result = {"sent": False, "reason": "Nothing has been found in this call yet, so there is nothing to send."}
+    elif lang == "en":
+        await _deliver(ctx, format_details(ctx), "en")
+        result = {"sent": True}
+    else:
+        # Translation takes ~10 s: send in the background so the caller isn't left waiting in silence.
+        task = asyncio.create_task(_deliver(ctx, format_details(ctx), lang))
+        _background.add(task)
+        task.add_done_callback(_background.discard)
+        result = {"sent": True, "note": "The message is on its way and will arrive in the chat in a few seconds."}
+    await params.result_callback(result)
+
+
 def _copy(schema: FunctionSchema, handler) -> FunctionSchema:
     return FunctionSchema(name=schema.name, description=schema.description, properties=schema.properties,
                           required=schema.required, handler=handler)
@@ -213,4 +285,19 @@ def make_tools(ctx: CallContext) -> ToolsSchema:
         await _find_office_handler(params, ctx)
 
     tools = [_copy(search_gov_kb_schema, kb), _copy(find_office_schema, office)]
+    if ctx.send is not None:
+        async def send(params):
+            await _send_to_chat_handler(params, ctx)
+
+        tools.append(FunctionSchema(
+            name="send_to_chat",
+            description=(
+                "Send the details found in this call (service checklist and office details) as a message to the "
+                "caller's chat. Call it when the caller asks to send, text or message the details to their chat."
+            ),
+            properties={"lang": {"type": "string", "enum": ["si", "ta", "en"],
+                                 "description": "Language the caller is speaking: si=Sinhala, ta=Tamil, en=English."}},
+            required=["lang"],
+            handler=send,
+        ))
     return ToolsSchema(standard_tools=tools)
