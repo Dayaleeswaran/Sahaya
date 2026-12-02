@@ -233,13 +233,18 @@ def _telegram_format(text: str) -> str:
     return re.sub(r"(?<!\*)\*([^*\n]+)\*(?!\*)", r"**\1**", text)  # WhatsApp *bold* -> Telegram **bold**
 
 
+async def _answer(event, text: str, prefix: str = ""):
+    """Run the chat agent and reply."""
+    async with client.action(event.chat_id, "typing"):
+        answer = await chat.reply(f"tg-{event.sender_id}", text)
+    await event.reply(prefix + _telegram_format(answer), link_preview=False)
+
 async def on_message(event):
     if not event.raw_text:
         await event.reply("Please type your question, or call me to talk. 📞")
         return
-    async with client.action(event.chat_id, "typing"):
-        answer = await chat.reply(f"tg-{event.sender_id}", event.raw_text)
-    await event.reply(_telegram_format(answer), link_preview=False)
+    await _answer(event, event.raw_text)
+
 
 async def main():
     global client, calls
