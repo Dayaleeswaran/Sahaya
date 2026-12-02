@@ -8,6 +8,8 @@ Do not treat these steps or documents as official requirements.
 import asyncio
 import math
 import struct
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass, field
 
 from loguru import logger
 from pipecat.adapters.llm.schemas.direct_function import tool_options
@@ -89,11 +91,13 @@ def search_gov_kb(query: str, lang: str = "en") -> dict:
     }
 
 
-async def _search_gov_kb_handler(params: FunctionCallParams):
+async def _search_gov_kb_handler(params: FunctionCallParams, ctx: "CallContext | None" = None):
     query = params.arguments.get("query", "")
     lang = params.arguments.get("lang", "en")
     result = search_gov_kb(query, lang)
     logger.info(f"search_gov_kb(query={query!r}, lang={lang!r}) -> found={result['found']}")
+    if ctx is not None and result.get("found"):
+        ctx.remember("service", result["record_id"], result)  # remembered for "send the details to my chat"
     await params.result_callback(result)
 
 
@@ -139,12 +143,14 @@ async def _play_checking_tone(params: FunctionCallParams):
 
 
 @tool_options(cancel_on_interruption=False)  # runs in the background: Sahaya can keep talking while it searches
-async def _find_office_handler(params: FunctionCallParams):
+async def _find_office_handler(params: FunctionCallParams, ctx: "CallContext | None" = None):
     tone = asyncio.create_task(_play_checking_tone(params))
     try:
         result = await find_office(params.arguments.get("place", ""), params.arguments.get("lang", "en"))
     finally:
         tone.cancel()
+    if ctx is not None and result.get("found"):
+        ctx.remember("office", result["office"], result)  # remembered for "send the details to my chat"
     await params.result_callback(result)
 
 
@@ -173,3 +179,38 @@ find_office_schema = FunctionSchema(
 
 TOOLS = ToolsSchema(standard_tools=[search_gov_kb_schema, find_office_schema])
 
+
+# ----------------------------------------------------------------------------------------------------------------------
+# Per-call tools: remember what was found in this call, and (Telegram calls only) send it to the caller's chat.
+# ----------------------------------------------------------------------------------------------------------------------
+@dataclass
+class CallContext:
+    send: Callable[[str], Awaitable[None]] | None = None  # set only for channels that can message the caller
+    services: dict = field(default_factory=dict)          # record_id -> search_gov_kb result
+    offices: dict = field(default_factory=dict)           # office name -> find_office result
+    order: list = field(default_factory=list)             # ("service"|"office", key), most recent last
+
+    def remember(self, kind: str, key: str, result: dict):
+        (self.services if kind == "service" else self.offices)[key] = result
+        if (kind, key) in self.order:
+            self.order.remove((kind, key))
+        self.order.append((kind, key))
+
+
+
+def _copy(schema: FunctionSchema, handler) -> FunctionSchema:
+    return FunctionSchema(name=schema.name, description=schema.description, properties=schema.properties,
+                          required=schema.required, handler=handler)
+
+
+def make_tools(ctx: CallContext) -> ToolsSchema:
+    """Tools for one call. send_to_chat is only offered when the call can message the caller (Telegram)."""
+    async def kb(params):
+        await _search_gov_kb_handler(params, ctx)
+
+    @tool_options(cancel_on_interruption=False)
+    async def office(params):
+        await _find_office_handler(params, ctx)
+
+    tools = [_copy(search_gov_kb_schema, kb), _copy(find_office_schema, office)]
+    return ToolsSchema(standard_tools=tools)

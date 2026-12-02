@@ -28,7 +28,7 @@ from pipecat.transports.websocket.fastapi import FastAPIWebsocketParams
 
 from prompt import GREETING_TRIGGER, SYSTEM_INSTRUCTION
 from quiet import QuietMode
-from tools import TOOLS
+from tools import TOOLS, CallContext, make_tools
 
 load_dotenv(override=True)
 
@@ -68,9 +68,15 @@ def make_llm():
 async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
     llm = make_llm()
 
+    # Channels that can message the caller (Telegram calls) pass a "send_chat" function: those calls get per-call
+    # tools that remember what was found and can send it to the caller's chat. Other calls use the shared tools.
+    body = getattr(runner_args, "body", None)
+    send_chat = body.get("send_chat") if isinstance(body, dict) else None
+    tools = make_tools(CallContext(send=send_chat)) if send_chat else TOOLS
+
     context = LLMContext(
         messages=[{"role": "user", "content": GREETING_TRIGGER}],
-        tools=TOOLS,
+        tools=tools,
     )
     aggregators = LLMContextAggregatorPair(context)
     quiet = QuietMode()  # "stop talking" -> silent until the caller says "Sahaya"
