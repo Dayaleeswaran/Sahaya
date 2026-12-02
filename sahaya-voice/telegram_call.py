@@ -37,6 +37,7 @@ from telethon.tl.types import DocumentAttributeAudio
 
 import bot
 import chat
+import office
 import voice_reply
 
 load_dotenv(override=True)
@@ -300,6 +301,17 @@ async def on_message(event):
             return
         logger.info(f"Voice note from …{str(event.sender_id)[-4:]}: {len(heard)} chars")
         await _answer(event, heard, prefix=f"🎤 __{heard}__\n\n", voice=True)
+        return
+    if msg.geo:  # 📍 shared location: find the office for that spot (coordinates are not stored or logged)
+        async with client.action(event.chat_id, "typing"):
+            where = await office.place_from_location(msg.geo.lat, msg.geo.long)
+        if not where:
+            await event.reply("I couldn't tell which village or town that is. Please type the name of your village or town.")
+            return
+        logger.info("Location received")
+        label = where["place"] + (f", {where['district']} district" if where.get("district") else "")
+        await _answer(event, f"I live in {label}. Which Divisional Secretariat office should I go to?",
+                      prefix=f"📍 {label}\n\n")
         return
     if not event.raw_text:
         await event.reply("Please type your question, or call me to talk. 📞")
