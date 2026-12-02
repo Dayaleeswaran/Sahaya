@@ -14,6 +14,7 @@ from google import genai
 from google.genai import types
 from loguru import logger
 
+from office import find_office
 from prompt import CHAT_INSTRUCTION
 from tools import search_gov_kb
 
@@ -55,7 +56,7 @@ async def reply(user_id: str, text: str) -> str:
             contents=contents,
             config=types.GenerateContentConfig(
                 system_instruction=CHAT_INSTRUCTION,
-                tools=[search_gov_kb],  # google-genai calls the Python function automatically
+                tools=[search_gov_kb, find_office],  # google-genai calls these Python functions automatically
             ),
         )
         answer = (response.text or "").strip() or FALLBACK_REPLY
