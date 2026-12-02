@@ -5,10 +5,18 @@ officer-approved records from the knowledge base (Sasi) before any real use.
 Do not treat these steps or documents as official requirements.
 """
 
+import asyncio
+import math
+import struct
+
 from loguru import logger
+from pipecat.adapters.llm.schemas.direct_function import tool_options
+from pipecat.frames.frames import OutputAudioRawFrame
 from pipecat.adapters.llm.schemas.function_schema import FunctionSchema
 from pipecat.adapters.llm.schemas.tools_schema import ToolsSchema
 from pipecat.services.llm_service import FunctionCallParams
+
+from office import find_office
 
 SAMPLE_RECORDS = {
     "nic_replacement": {
@@ -110,4 +118,58 @@ search_gov_kb_schema = FunctionSchema(
     handler=_search_gov_kb_handler,
 )
 
-TOOLS = ToolsSchema(standard_tools=[search_gov_kb_schema])
+def _checking_tone(rate: int = 24000) -> bytes:
+    """A soft, short double beep (like a phone 'please hold' sound): 0.12 s tones, very low volume."""
+    def beep(freq, secs):
+        n = int(rate * secs)
+        return [int(1800 * math.sin(2 * math.pi * freq * i / rate) * math.sin(math.pi * i / n)) for i in range(n)]
+    samples = beep(660, 0.12) + [0] * int(rate * 0.08) + beep(880, 0.12)
+    return struct.pack(f"<{len(samples)}h", *samples)
+
+
+_TONE = _checking_tone()
+
+
+async def _play_checking_tone(params: FunctionCallParams):
+    """While the office search runs, play the soft tone every 1.5 s so the caller doesn't hear dead silence."""
+    await asyncio.sleep(1.0)  # quick answers don't need it
+    while True:
+        await params.llm.push_frame(OutputAudioRawFrame(audio=_TONE, sample_rate=24000, num_channels=1))
+        await asyncio.sleep(1.5)
+
+
+@tool_options(cancel_on_interruption=False)  # runs in the background: Sahaya can keep talking while it searches
+async def _find_office_handler(params: FunctionCallParams):
+    tone = asyncio.create_task(_play_checking_tone(params))
+    try:
+        result = await find_office(params.arguments.get("place", ""), params.arguments.get("lang", "en"))
+    finally:
+        tone.cancel()
+    await params.result_callback(result)
+
+
+find_office_schema = FunctionSchema(
+    name="find_office",
+    description=(
+        "Find the Divisional Secretariat office responsible for any village, town or city in Sri Lanka, with its "
+        "address, phone number, opening hours and web sources (live web search, takes a few seconds). Call it when "
+        "the caller asks which office to go to, where their DS office is, or how to contact it. Ask for their "
+        "village or town first if they have not said it."
+    ),
+    properties={
+        "place": {
+            "type": "string",
+            "description": "The village, town or city where the caller lives, as they said it (any language).",
+        },
+        "lang": {
+            "type": "string",
+            "enum": ["si", "ta", "en"],
+            "description": "Language the caller is speaking: si=Sinhala, ta=Tamil, en=English.",
+        },
+    },
+    required=["place", "lang"],
+    handler=_find_office_handler,
+)
+
+TOOLS = ToolsSchema(standard_tools=[search_gov_kb_schema, find_office_schema])
+
