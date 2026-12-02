@@ -27,6 +27,7 @@ from pipecat.transports.base_transport import BaseTransport, TransportParams
 from pipecat.transports.websocket.fastapi import FastAPIWebsocketParams
 
 from prompt import GREETING_TRIGGER, SYSTEM_INSTRUCTION
+from quiet import QuietMode
 from tools import TOOLS
 
 load_dotenv(override=True)
@@ -72,12 +73,15 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
         tools=TOOLS,
     )
     aggregators = LLMContextAggregatorPair(context)
+    quiet = QuietMode()  # "stop talking" -> silent until the caller says "Sahaya"
 
     pipeline = Pipeline(
         [
             transport.input(),
             aggregators.user(),
+            quiet.listener,
             llm,
+            quiet.gate,
             transport.output(),
             aggregators.assistant(),
         ]

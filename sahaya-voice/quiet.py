@@ -53,3 +53,57 @@ def is_stop_request(text: str) -> bool:
 
 def is_wake_call(text: str) -> bool:
     return bool(WAKE_PATTERN.search(text))
+
+
+class QuietMode:
+    """The shared switch, plus the two processors that use it."""
+
+    def __init__(self):
+        self.quiet = False
+        self.listener = QuietListener(self)
+        self.gate = QuietGate(self)
+
+    async def hear(self, text: str):
+        if self.quiet:
+            if is_wake_call(text):
+                self.quiet = False
+                logger.info("Quiet mode OFF: caller said Sahaya's name")
+            return
+        # "Sahaya, stop talking" still means stop; "Sahaya, help me" does not.
+        if is_stop_request(text):
+            self.quiet = True
+            logger.info("Quiet mode ON: caller asked Sahaya to stop talking")
+            await self.gate.silence_now()
+
+
+class QuietListener(FrameProcessor):
+    """Reads the caller's transcribed words on their way upstream from the LLM."""
+
+    def __init__(self, mode: QuietMode):
+        super().__init__(name="QuietListener")
+        self._mode = mode
+
+    async def process_frame(self, frame: Frame, direction: FrameDirection):
+        await super().process_frame(frame, direction)
+        if isinstance(frame, TranscriptionFrame) and direction == FrameDirection.UPSTREAM and frame.text:
+            await self._mode.hear(frame.text)
+        await self.push_frame(frame, direction)
+
+
+class QuietGate(FrameProcessor):
+    """Drops Sahaya's voice and words while quiet mode is on."""
+
+    def __init__(self, mode: QuietMode):
+        super().__init__(name="QuietGate")
+        self._mode = mode
+
+    async def silence_now(self):
+        # Cut off anything Sahaya is already saying (clears audio queued for the speaker).
+        await self.broadcast_interruption()
+
+    async def process_frame(self, frame: Frame, direction: FrameDirection):
+        await super().process_frame(frame, direction)
+        if (self._mode.quiet and direction == FrameDirection.DOWNSTREAM
+                and isinstance(frame, (OutputAudioRawFrame, LLMTextFrame, TTSTextFrame))):
+            return  # swallowed: the caller asked for silence
+        await self.push_frame(frame, direction)
