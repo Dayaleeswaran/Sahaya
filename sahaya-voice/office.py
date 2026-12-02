@@ -33,8 +33,13 @@ responsible for residents of that place — by where the person lives, not the n
 phone number and opening hours. Prefer official sources: *.gov.lk, District and Divisional Secretariat websites.
 
 Use ONLY facts from the search results. Write "unknown" for anything not found. Never guess a phone number,
-address or opening hours. If the place name is in more than one district and you cannot tell which, use
-STATUS: ambiguous and list the options. If it is not a place in Sri Lanka, use STATUS: not_found.
+address or opening hours. If the place is a well-known town or city (e.g. Polonnaruwa, Kandy, Galle), it means
+that town itself: give the DS office that covers the town (e.g. Polonnaruwa town -> Thamankaduwa DS). Use
+STATUS: ambiguous ONLY for a village name that really exists in more than one district, and list the options.
+The name may be misheard or misspelled (it often comes from speech recognition, e.g. "Thaniakal" for "Thonikkal").
+Match it to the closest real place. If the village still can't be matched but a town or district is also given
+(e.g. "Vavuniya, Thaniakal"), answer for that town. Use STATUS: not_found only if nothing in it is a place in
+Sri Lanka.
 
 Cite the sources you used. Answer in exactly these lines, then a last line SOURCES: with the websites:
 STATUS: found | ambiguous | not_found
