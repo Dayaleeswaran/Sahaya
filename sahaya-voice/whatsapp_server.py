@@ -249,9 +249,12 @@ async def simulator_call(request: Request):
         runner_args.handle_sigint = False
         _spawn(bot.bot(runner_args))  # same voice pipeline as a real WhatsApp call
 
-    answer = await _webrtc.handle_web_request(
-        SmallWebRTCRequest(sdp=data["sdp"], type=data["type"]), on_connection
-    )
+    # Browsers hide their address behind ".local" (mDNS) names; looking them up can stall the answer for ~30 s.
+    # The simulator runs on the same machine, so drop those candidates and let the connection find its way directly.
+    sdp = "\r\n".join(
+        line for line in data["sdp"].splitlines() if not (line.startswith("a=candidate") and ".local" in line)
+    ) + "\r\n"
+    answer = await _webrtc.handle_web_request(SmallWebRTCRequest(sdp=sdp, type=data["type"]), on_connection)
     return answer
 
 
