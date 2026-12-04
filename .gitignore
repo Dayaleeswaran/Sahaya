@@ -3,3 +3,8 @@ dist/
 *.mp4
 *.mov
 Video/
+Documents/
+ProjectContext/
+*.egg-info/
+__pycache__/
+*.pyc
