@@ -363,7 +363,16 @@ async def _answer(event, text: str, prefix: str = "", voice: bool = False):
                                    attributes=[DocumentAttributeAudio(duration=seconds, voice=True)])
 
 
+MISSED_MSG_MAX_AGE = 60 * 60  # on start-up, answer messages that arrived while Sahaya was offline, if this recent
+
+
 async def on_message(event):
+    if time.time() - event.message.date.timestamp() > MISSED_MSG_MAX_AGE:
+        return  # sent long ago, while Sahaya was offline
+    await _handle_message(event)
+
+
+async def _handle_message(event):
     msg = event.message
     if msg.voice or msg.audio:  # 🎤 voice note: understand it, answer in text and as a voice note
         async with client.action(event.chat_id, "typing"):
@@ -394,7 +403,8 @@ async def on_message(event):
 
 async def main():
     global client, calls
-    client = TelegramClient("sahaya", int(os.environ["TG_API_ID"]), os.environ["TG_API_HASH"])
+    # catch_up: also receive the messages sent while Sahaya was not running (Telethon drops them by default)
+    client = TelegramClient("sahaya", int(os.environ["TG_API_ID"]), os.environ["TG_API_HASH"], catch_up=True)
     calls = PyTgCalls(client)
     calls.on_update(filters.chat_update(ChatUpdate.Status.INCOMING_CALL))(on_incoming_call)
     calls.on_update(filters.stream_frame(Direction.INCOMING))(on_frames)
