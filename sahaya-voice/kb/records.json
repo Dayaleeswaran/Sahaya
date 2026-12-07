@@ -682,5 +682,77 @@
     "verified_on": "2026-12-07",
     "verified_by": "Sahaya officer",
     "status": "approved"
+  },
+  {
+    "id": "company_registration",
+    "service": "Register a company (for example a private limited company) online with e-ROC",
+    "applies_when": "You want to incorporate a company, such as a (Pvt) Ltd company, with the Registrar of Companies. Not for a one-person shop or business name (see business_registration).",
+    "keywords": [
+      "company",
+      "private limited",
+      "pvt ltd",
+      "(pvt) ltd",
+      "incorporate",
+      "incorporation",
+      "eroc",
+      "registrar of companies",
+      "සමාගම",
+      "நிறுவனம்",
+      "கம்பெனி"
+    ],
+    "steps": [
+      "Search the e-ROC system to check the company name is free (no login needed): https://eroc.drc.gov.lk",
+      "Register a user account on e-ROC with your email address and open the confirmation link sent to your email.",
+      "Name Reservation: choose the company type and suffix (for example (PVT) LTD), type the name, fix anything the system flags, add the Sinhala and Tamil versions of the name, upload the requested documents and pay online by card. Print the receipt.",
+      "Wait for the Registrar of Companies officers to approve the name. If they ask for changes, re-submit from your dashboard.",
+      "Incorporation: after approval, choose 'Incorporate' and enter the company address (province, district, city, GN division), email and objectives, and add the directors, secretary and shareholders (the system shows the minimum number of people needed).",
+      "Download the forms the system gives you, complete them and upload them (PDF). The Inland Revenue and Labour Department sections are optional.",
+      "Pay the incorporation fee shown by the system online and print the receipt. Track the application on your dashboard; re-submit if the officers ask for corrections."
+    ],
+    "documents": [
+      "The forms e-ROC gives you to download during incorporation, completed and uploaded as PDF",
+      "Any documents requested during name reservation",
+      "Details of the directors, secretary and shareholders",
+      "A card for online payment"
+    ],
+    "fees": null,
+    "where_to_apply": "Online at https://eroc.drc.gov.lk (Department of Registrar of Companies). The fee is shown by the system before you pay.",
+    "processing_time": null,
+    "office": "Department of Registrar of Companies",
+    "forms": [],
+    "source_title": "Department of Registrar of Companies — e-ROC user guide: Reservation & Incorporation of a company (version 1.0, 2019)",
+    "source_url": "https://erocapiv2.drc.gov.lk/pdf/3.6.1(a)Incorporation_Frontend.pdf",
+    "drafted_on": "2026-12-07",
+    "verified_on": "2026-12-07",
+    "verified_by": "Sahaya officer",
+    "status": "approved"
+  },
+  {
+    "id": "business_registration",
+    "service": "Register a business name (sole proprietorship)",
+    "applies_when": "You want to register a business name for a shop or business you run on your own (not a company — see company_registration).",
+    "keywords": [
+      "business",
+      "business name",
+      "registration",
+      "sole proprietorship",
+      "ව්‍යාපාර",
+      "வணிக",
+      "வியாபார"
+    ],
+    "steps": [],
+    "documents": [],
+    "fees": null,
+    "where_to_apply": "The Divisional Secretariat for the area where the business operates (please confirm the current process there).",
+    "processing_time": null,
+    "office": "Divisional Secretariat",
+    "forms": [],
+    "source_title": null,
+    "source_url": null,
+    "drafted_on": "2026-12-07",
+    "verified_on": null,
+    "verified_by": null,
+    "status": "needs_source",
+    "note": "No official government web page with the steps, documents and fees was found. Only unofficial guides exist, so Sahaya must not give steps until an officer adds an approved record."
   }
 ]
