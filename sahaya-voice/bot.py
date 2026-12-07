@@ -72,7 +72,8 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
     # tools that remember what was found and can send it to the caller's chat. Other calls use the shared tools.
     body = getattr(runner_args, "body", None)
     send_chat = body.get("send_chat") if isinstance(body, dict) else None
-    tools = make_tools(CallContext(send=send_chat)) if send_chat else TOOLS
+    send_file = body.get("send_file") if isinstance(body, dict) else None  # official form PDFs
+    tools = make_tools(CallContext(send=send_chat, send_file=send_file)) if send_chat else TOOLS
 
     context = LLMContext(
         messages=[{"role": "user", "content": GREETING_TRIGGER}],

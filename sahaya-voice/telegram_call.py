@@ -32,11 +32,14 @@ from pipecat.transports.base_transport import BaseTransport, TransportParams
 from pytgcalls import PyTgCalls, filters
 from pytgcalls.types import CallConfig, ChatUpdate, Device, Direction, ExternalMedia, MediaStream, RecordStream, StreamFrames
 from pytgcalls.types.raw import AudioParameters
+from pytgcalls.exceptions import CallBusy, CallDeclined, CallDiscarded, TimedOutAnswer
 from telethon import TelegramClient, events
+from telethon.errors import UserPrivacyRestrictedError
 from telethon.tl.types import DocumentAttributeAudio
 
 import bot
 import chat
+import forms
 import office
 import voice_reply
 
@@ -164,8 +167,9 @@ def _spawn(coro):
     task.add_done_callback(_tasks.discard)
 
 
-async def _connect(chat_id: int, outgoing: bool = False) -> bool:
-    """Answer an incoming call, or place a call-back, and run the Sahaya voice pipeline on it."""
+async def _connect(chat_id: int, outgoing: bool = False) -> Exception | None:
+    """Answer an incoming call, or place a call-back, and run the Sahaya voice pipeline on it.
+    Returns None when connected, or the error that stopped the call."""
     transport = TelegramCallTransport(calls, chat_id)
     active[chat_id] = transport
     params = AudioParameters(CALL_RATE, 1)
@@ -181,9 +185,9 @@ async def _connect(chat_id: int, outgoing: bool = False) -> bool:
             await calls.leave_call(chat_id)
         except Exception:
             pass
-        return False
+        return e
     _spawn(_run_call(transport))
-    return True
+    return None
 
 
 async def on_incoming_call(_, update: ChatUpdate):
@@ -202,7 +206,13 @@ async def on_incoming_call(_, update: ChatUpdate):
 # ---------- "call me back" ----------
 CALLBACK_RING_SECS = 30          # give up if the user doesn't pick up
 CALLBACK_COOLDOWN_SECS = 600     # at most one call-back per user per 10 minutes (keeps the account safe from spam limits)
-_last_callback: dict[int, float] = {}
+_last_callback: dict[int, float] = {}   # only calls that actually rang count
+CALLBACK_PRIVACY_HELP = (
+    "I can't call you because your Telegram privacy settings block calls from me.\n"
+    "To allow it: Settings → Privacy and Security → Calls → \"Who can call me?\" → Everybody "
+    "(or add Sahaya to your contacts). Then ask me to call you again.\n"
+    "Or just tap 📞 to call me now."
+)
 
 
 def _callback_tool(user_id: int):
@@ -222,10 +232,43 @@ def _callback_tool(user_id: int):
     return call_me_back
 
 
+# ---------- official forms (PDF + official link) ----------
+def _file_sender(chat_id: int):
+    async def send_file(data: bytes, name: str, caption: str):
+        file = io.BytesIO(data)
+        file.name = name
+        await client.send_file(chat_id, file, caption=caption, force_document=True)
+    return send_file
+
+
+def _form_tool(chat_id: int):
+    """A chat tool, only offered on Telegram, that sends official application forms as PDF files."""
+    async def send_form(record_id: str, which: str = "") -> dict:
+        """Send the official application form(s) for a service to the user as a PDF file with the official link.
+        Use this ONLY when the user asks for the form / a copy of the form / the application (e.g. "send me the
+        form", "form eka evanna", "படிவத்தை அனுப்புங்கள்").
+
+        Args:
+            record_id: The record_id returned by search_gov_kb for that service (call search_gov_kb first).
+            which: Which form, if the user named one (e.g. "translation"); empty for all of the service's forms.
+        """
+        async def send_text(text: str):
+            await client.send_message(chat_id, text, link_preview=False)
+        return await forms.send_forms(record_id, which, _file_sender(chat_id), send_text)
+    return send_form
+
+
 async def _place_callback(user_id: int):
     await asyncio.sleep(2)  # let the "calling you now" message arrive first
     logger.info(f"Calling back …{str(user_id)[-4:]}")
-    if not await _connect(user_id, outgoing=True):
+    error = await _connect(user_id, outgoing=True)
+    if error is None:
+        return
+    if not isinstance(error, (TimedOutAnswer, CallDeclined, CallBusy, CallDiscarded)):
+        _last_callback.pop(user_id, None)  # it never rang: don't make the user wait 10 minutes to try again
+    if isinstance(error, UserPrivacyRestrictedError):
+        await client.send_message(user_id, CALLBACK_PRIVACY_HELP)
+    else:
         await client.send_message(user_id, "I couldn't reach you. You can call me anytime with the 📞 button.")
 
 
@@ -237,7 +280,8 @@ async def _run_call(transport: TelegramCallTransport):
     try:
         await bot.run_bot(
             transport,
-            SimpleNamespace(handle_sigint=False, body={"telegram_chat_id": transport.chat_id, "send_chat": send_chat}),
+            SimpleNamespace(handle_sigint=False, body={"telegram_chat_id": transport.chat_id, "send_chat": send_chat,
+                                                       "send_file": _file_sender(transport.chat_id)}),
         )
     except Exception as e:
         logger.error(f"Voice pipeline ended with an error: {type(e).__name__}: {e}")
@@ -277,7 +321,8 @@ def _telegram_format(text: str) -> str:
 async def _answer(event, text: str, prefix: str = "", voice: bool = False):
     """Run the chat agent (with Telegram's call-back tool) and reply; optionally also as a voice note."""
     async with client.action(event.chat_id, "typing"):
-        answer = await chat.reply(f"tg-{event.sender_id}", text, extra_tools=[_callback_tool(event.sender_id)])
+        answer = await chat.reply(f"tg-{event.sender_id}", text,
+                                  extra_tools=[_callback_tool(event.sender_id), _form_tool(event.chat_id)])
     await event.reply(prefix + _telegram_format(answer), link_preview=False)
     if voice:
         async with client.action(event.chat_id, "record-audio"):
