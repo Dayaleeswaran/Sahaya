@@ -34,6 +34,7 @@ from pytgcalls.types import CallConfig, ChatUpdate, Device, Direction, ExternalM
 from pytgcalls.types.raw import AudioParameters
 from pytgcalls.exceptions import CallBusy, CallDeclined, CallDiscarded, TimedOutAnswer
 from telethon import TelegramClient, events
+from telethon.errors import UserPrivacyRestrictedError
 from telethon.tl.types import DocumentAttributeAudio
 
 import bot
@@ -206,7 +207,12 @@ async def on_incoming_call(_, update: ChatUpdate):
 CALLBACK_RING_SECS = 30          # give up if the user doesn't pick up
 CALLBACK_COOLDOWN_SECS = 600     # at most one call-back per user per 10 minutes (keeps the account safe from spam limits)
 _last_callback: dict[int, float] = {}   # only calls that actually rang count
-
+CALLBACK_PRIVACY_HELP = (
+    "I can't call you because your Telegram privacy settings block calls from me.\n"
+    "To allow it: Settings → Privacy and Security → Calls → \"Who can call me?\" → Everybody "
+    "(or add Sahaya to your contacts). Then ask me to call you again.\n"
+    "Or just tap 📞 to call me now."
+)
 
 
 def _callback_tool(user_id: int):
@@ -260,7 +266,10 @@ async def _place_callback(user_id: int):
         return
     if not isinstance(error, (TimedOutAnswer, CallDeclined, CallBusy, CallDiscarded)):
         _last_callback.pop(user_id, None)  # it never rang: don't make the user wait 10 minutes to try again
-    await client.send_message(user_id, "I couldn't reach you. You can call me anytime with the 📞 button.")
+    if isinstance(error, UserPrivacyRestrictedError):
+        await client.send_message(user_id, CALLBACK_PRIVACY_HELP)
+    else:
+        await client.send_message(user_id, "I couldn't reach you. You can call me anytime with the 📞 button.")
 
 
 async def _run_call(transport: TelegramCallTransport):
