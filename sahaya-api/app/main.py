@@ -11,6 +11,8 @@ from app.settings import Settings
 from app.channels.web import WebCalls, chromium_dtls_compatibility
 from app.channels.whatsapp import WhatsApp
 from app.routes import web, whatsapp
+from app.services import voice
+from app.tasks import BackgroundTasks
 
 log = logger.bind(service="api")
 telegram_log = logger.bind(service="telegram")
@@ -66,6 +68,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         with service_logging(settings.log_dir):
             async with AsyncExitStack() as stack:
                 await stack.enter_async_context(chromium_dtls_compatibility())
+                voice_tasks = BackgroundTasks()
+                stack.push_async_callback(voice_tasks.close)
+                voice_tasks.start(voice.keep_warm(), service="voice", name="Voice credential warmup")
                 app.state.web_calls = WebCalls()
                 stack.push_async_callback(app.state.web_calls.close)
                 app.state.whatsapp = await stack.enter_async_context(WhatsApp.open(settings.whatsapp))

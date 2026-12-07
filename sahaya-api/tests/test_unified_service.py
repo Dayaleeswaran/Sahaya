@@ -20,6 +20,7 @@ from app.settings import Settings, WhatsAppSettings
 
 class UnifiedServiceTests(unittest.TestCase):
     def setUp(self):
+        self.enterContext(patch("app.main.voice.keep_warm", new_callable=AsyncMock))
         directory = self.enterContext(tempfile.TemporaryDirectory())
         self.root = Path(directory)
         self.dist = self.root / "dist"
