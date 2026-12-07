@@ -8,11 +8,10 @@ import useBrowserCall from './useBrowserCall.js'
 import './simulator.css'
 
 const LOGO = '/img/sahaya-logo.webp'
-const WELCOME = 'Hello! I’m Sahaya 👋\nAsk me about replacing an NIC, requesting a birth certificate, or finding a government office. You can type in your language or tap the call button to talk.'
 const EXAMPLES = [
-  { label: 'Lost NIC', text: 'I lost my NIC. What should I do?' },
-  { label: 'උප්පැන්න සහතිකය', text: 'මගේ උප්පැන්න සහතිකයේ පිටපතක් ලබා ගන්නේ කොහොමද?', language: 'si' },
-  { label: 'கடவுச்சீட்டு', text: 'புதிய கடவுச்சீட்டுக்கு எப்படி விண்ணப்பிப்பது?', language: 'ta' },
+  { label: 'Lost NIC', text: 'I lost my NIC. What should I do?', language: 'en', languageLabel: 'English' },
+  { label: 'උප්පැන්න සහතිකය', text: 'මගේ උප්පැන්න සහතිකයේ පිටපතක් ලබා ගන්නේ කොහොමද?', language: 'si', languageLabel: 'සිංහල' },
+  { label: 'கடவுச்சீட்டு', text: 'புதிய கடவுச்சீட்டுக்கு எப்படி விண்ணப்பிப்பது?', language: 'ta', languageLabel: 'தமிழ்' },
 ]
 
 function timeLabel() {
@@ -23,20 +22,9 @@ function newMessage(id, direction, text, extra = {}) {
   return { id, direction, text, stamp: timeLabel(), ...extra }
 }
 
-function Clock() {
-  const [time, setTime] = useState(timeLabel)
-
-  useEffect(() => {
-    const ticker = setInterval(() => setTime(timeLabel()), 15_000)
-    return () => clearInterval(ticker)
-  }, [])
-
-  return <div className="status" aria-hidden="true">{time}</div>
-}
-
 export default function SimulatorPage({ callFirst }) {
   const [sessionId] = useState(getTabSession)
-  const [messages, setMessages] = useState(() => [newMessage(0, 'in', WELCOME)])
+  const [messages, setMessages] = useState([])
   const [draft, setDraft] = useState('')
   const [typing, setTyping] = useState(false)
   const [documentsOpen, setDocumentsOpen] = useState(false)
@@ -99,53 +87,68 @@ export default function SimulatorPage({ callFirst }) {
 
   return (
     <main className="simulator" aria-label="Sahaya web assistant">
-      <section className="phone" aria-label="Chat and call Sahaya">
+      <section className="assistant-shell" aria-label="Chat and call Sahaya">
         <div className="conversation" inert={calling ? '' : undefined}>
-          <Clock />
-          <header>
+          <header className="assistant-header">
             <a className="ib" href="/" aria-label="Back to Sahaya home"><SimulatorIcon name="back" /></a>
             <img className="avatar" src={LOGO} alt="" />
-            <div className="who"><h1>Sahaya</h1><small>{typing ? 'Typing…' : 'Web assistant'}</small></div>
-            <button className="ib call-button" id="callBtn" ref={startCallRef} type="button" aria-label="Voice call" onClick={call.start} autoFocus={callFirst}>
-              <SimulatorIcon name="call" />
+            <div className="who"><h1>Sahaya</h1><small>{typing ? 'Typing…' : 'Public services assistant'}</small></div>
+            <button className="call-button" ref={startCallRef} type="button" onClick={call.start} autoFocus={callFirst}>
+              <SimulatorIcon name="call" /> <span>Voice call</span>
             </button>
           </header>
 
-          <div id="chat" ref={chatRef} role="log" aria-label="Conversation" aria-relevant="additions">
-            <div className="day">Today</div>
-            <div className="note">Sahaya helps you prepare. Confirm requirements with the responsible office.</div>
-            {messages.map((message, index) => (
-              <ChatMessage key={message.id} message={message} first={messages[index - 1]?.direction !== message.direction}
-                retry={() => send(message.question, message.retryId)} busy={typing} />
-            ))}
-            {typing && <div className="typing" aria-label="Sahaya is typing"><span /><span /><span /></div>}
+          <div className="assistant-feed" ref={chatRef}>
+            {messages.length === 0 && (
+              <div className="assistant-welcome">
+                <h2>How can I help you prepare?</h2>
+                <p>Ask about Sri Lankan government services, including what to bring and where to go.</p>
+                <ul aria-label="Supported languages">
+                  <li lang="en">English</li>
+                  <li lang="si">සිංහල</li>
+                  <li lang="ta">தமிழ்</li>
+                </ul>
+              </div>
+            )}
+            <div className="assistant-messages" role="log" aria-label="Conversation" aria-relevant="additions">
+              {messages.map((message, index) => (
+                <ChatMessage key={message.id} message={message} first={messages[index - 1]?.direction !== message.direction}
+                  retry={() => send(message.question, message.retryId)} busy={typing} />
+              ))}
+              {typing && <div className="typing" aria-label="Sahaya is typing"><span /><span /><span /></div>}
+            </div>
           </div>
 
-          <div className="demo" role="group" aria-label="Assistant shortcuts">
-            <button className="vision-open" type="button" ref={documentsButtonRef} aria-haspopup="dialog"
-              onClick={() => setDocumentsOpen(true)}>
-              <SimulatorIcon name="document" /> Documents
-            </button>
-            {EXAMPLES.map(({ label, text, language }) => (
-              <button type="button" key={label} lang={language} disabled={typing} onClick={() => send(text)}>{label}</button>
-            ))}
-          </div>
-
-          <form onSubmit={(event) => { event.preventDefault(); void send(draft) }}>
-            <div className="input">
-              <textarea ref={draftRef} rows="1" placeholder="Message" aria-label="Message" maxLength="2000" value={draft}
+          <div className="assistant-dock">
+            <div className="assistant-topics" role="group" aria-labelledby="assistant-topics-label">
+              <p id="assistant-topics-label">Common questions</p>
+              <div className="topic-grid">
+                {EXAMPLES.map(({ label, text, language, languageLabel }) => (
+                  <button type="button" className="topic" key={language} lang={language} disabled={typing} onClick={() => send(text)}>
+                    <span><small>{languageLabel}</small>{label}</span>
+                    <SimulatorIcon name="forward" />
+                  </button>
+                ))}
+              </div>
+            </div>
+            <form className="assistant-composer" onSubmit={(event) => { event.preventDefault(); void send(draft) }}>
+              <button className="vision-open" type="button" ref={documentsButtonRef} aria-haspopup="dialog"
+                onClick={() => setDocumentsOpen(true)}>
+                <SimulatorIcon name="document" /> <span>Documents</span>
+              </button>
+              <textarea ref={draftRef} rows="1" placeholder="Ask Sahaya…" aria-label="Message" maxLength="2000" value={draft}
                 onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => {
                   if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
                     event.preventDefault()
                     void send(draft)
                   }
                 }} />
-            </div>
-            <button className="fab" type="submit" aria-label="Send message" disabled={!draft.trim() || typing}>
-              <SimulatorIcon name="send" />
-            </button>
-          </form>
-          <div className="home-indicator" aria-hidden="true" />
+              <button className="send-button" type="submit" aria-label="Send message" disabled={!draft.trim() || typing}>
+                <SimulatorIcon name="send" />
+              </button>
+            </form>
+            <p className="assistant-note">Confirm requirements with the responsible office before you visit.</p>
+          </div>
         </div>
 
         {calling && <CallPanel call={call} logo={LOGO} />}
