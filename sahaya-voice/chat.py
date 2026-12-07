@@ -64,8 +64,8 @@ Rewrite the assistant reply below so ALL of it is in exactly the same language a
 - Singlish (Sinhala words in English letters) -> Singlish. Tanglish (Tamil words in English letters) -> Tanglish.
 - Plain English -> return the reply unchanged.
 Translate every sentence, step, document name and note. Keep office names, place names, "NIC", phone numbers,
-opening hours, links, emoji, the source names (e.g. "Google Maps") and the *bold* / numbered / • list formatting
-exactly. Do not add or remove any facts.
+opening hours, link markers like [[L1]], emoji, the source names (e.g. "Google Maps") and the *bold* / numbered /
+• list formatting exactly. Do not add or remove any facts.
 Return only the rewritten reply.
 
 Assistant reply:
@@ -83,17 +83,43 @@ def _needs_style_pass(user_text: str, answer: str) -> bool:
     return True  # Latin letters: could be English, Singlish or Tanglish — let the model decide
 
 
+_LINK = re.compile(r"https?://[^\s)>\]]+")
+
+
+def _mask_links(text: str) -> tuple[str, list[str]]:
+    """Swap links (official sources, forms) for [[L1]], [[L2]]… so a rewrite/translation can't shorten or change them."""
+    links = _LINK.findall(text)
+    for i, link in enumerate(links, 1):
+        text = text.replace(link, f"[[L{i}]]", 1)
+    return text, links
+
+
+def _unmask_links(text: str, links: list[str]) -> str | None:
+    """Put the exact links back. None if the model dropped a marker or wrote a link of its own."""
+    if _LINK.search(text) or any(f"[[L{i}]]" not in text for i in range(1, len(links) + 1)):
+        return None
+    for i, link in enumerate(links, 1):
+        text = text.replace(f"[[L{i}]]", link)
+    return text
+
+
 async def _match_style(user_text: str, answer: str) -> str:
+    masked, links = _mask_links(answer)
     try:
         response = await _get_client().aio.models.generate_content(
             model=os.getenv("STYLE_MODEL", "gemini-3.5-flash-lite"),
-            contents=STYLE_PROMPT.format(user=user_text, reply=answer),
+            contents=STYLE_PROMPT.format(user=user_text, reply=masked),
             config=types.GenerateContentConfig(temperature=0),
         )
-        return (response.text or "").strip() or answer
+        styled = (response.text or "").strip()
     except Exception as e:
         logger.warning(f"Style pass skipped: {e}")
         return answer
+    restored = _unmask_links(styled, links) if styled else None
+    if restored is None:
+        logger.warning("Style pass changed or dropped a link; keeping the original reply")
+        return answer
+    return restored
 
 
 TRANSLATE_PROMPT = """\
