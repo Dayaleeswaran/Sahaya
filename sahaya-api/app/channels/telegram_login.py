@@ -1,27 +1,30 @@
-"""One-time login for the Sahaya Telegram account.
-
-Run it YOURSELF in a terminal (it asks for the code Telegram sends you):
-    .venv\\Scripts\\python -m app.channels.telegram_login
-
-It creates `sahaya.session`, which keeps Sahaya logged in. That file is a secret (like a password):
-never share it and never commit it (it is in .gitignore).
-"""
+"""Sign in to Telegram and export a private session string for hosting."""
 
 import asyncio
 import os
 import sys
 
-from app.settings import telegram_session_path
+from app.settings import telegram_session
 from telethon import TelegramClient
+from telethon.sessions import StringSession
+
 
 async def main():
-    client = TelegramClient(str(telegram_session_path()), int(os.environ["TG_API_ID"]), os.environ["TG_API_HASH"])
-    # Telethon asks for the login code (and your 2-step password, if set) in this terminal.
-    await client.start(phone=os.environ["TG_PHONE"])
-    me = await client.get_me()
-    print(f"\nLogged in as {me.first_name} (@{me.username or 'no username'}). sahaya.session is saved.")
-    print("Set TELEGRAM_ENABLED=true and start the FastAPI service.")
-    await client.disconnect()
+    session = telegram_session(allow_new=True)
+    client = TelegramClient(session, int(os.environ["TG_API_ID"]), os.environ["TG_API_HASH"])
+    try:
+        # Telethon asks for the phone's code and any two-step password only when signing in.
+        await client.start(phone=lambda: os.environ["TG_PHONE"])
+        encoded = StringSession.save(client.session)
+        if not encoded:
+            raise RuntimeError("Telegram signed in without an exportable session.")
+        if isinstance(session, str):
+            print("Local Telegram session saved to sahaya.session.")
+        print("Keep the following line private and copy it into your hosting environment:")
+        print(f"TG_SESSION_STRING={encoded}")
+        print("Set TELEGRAM_ENABLED=true and start FastAPI.")
+    finally:
+        await client.disconnect()
 
 
 if __name__ == "__main__":

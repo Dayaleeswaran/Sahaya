@@ -36,15 +36,17 @@ Set `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_APP_SECRET`, and `WH
 
 ### Telegram
 
-Use a dedicated Telegram account and set `TG_API_ID`, `TG_API_HASH`, and `TG_PHONE`. Create the local login session once, then set `TELEGRAM_ENABLED=true` and start FastAPI.
+Use a dedicated Telegram account and set `TG_API_ID`, `TG_API_HASH`, and `TG_PHONE` locally. Run the login command from this directory and follow the Telegram prompts.
 
 ```powershell
 .\.venv\Scripts\python.exe -m app.channels.telegram_login
 ```
 
-Telegram handles text, voice notes, locations, calls, and callbacks in the API process. Run one API worker per Telegram account. The login saves `sahaya-api/sahaya.session`. Keep the session private and restart FastAPI after changing channel configuration.
+The login saves `sahaya.session` by default and prints a `TG_SESSION_STRING=...` line. To host the service, set `TG_SESSION_STRING` as a secret alongside `TG_API_ID`, `TG_API_HASH`, and `TELEGRAM_ENABLED=true`. FastAPI uses the session string when configured and otherwise loads the local session file. `TG_PHONE` is only needed for interactive sign-in.
 
-`TG_MAX_CALLS` sets the simultaneous call limit, with three lines by default. Each call has its own Gemini Live session. Telegram also answers messages received while offline if they are less than one hour old.
+Keep both forms of the session private. Stop the local service before starting a hosted copy with the same session. Run one API worker per Telegram account and restart FastAPI after changing channel configuration. Telegram handles text, voice notes, locations, calls, and callbacks in the API process.
+
+`TG_MAX_CALLS` sets the simultaneous call limit, with three lines by default. Each call has its own Gemini Live session. Telegram can answer offline messages less than one hour old when it has saved update state. Use a session file on persistent storage to retain that state across restarts.
 
 ## Document tools
 

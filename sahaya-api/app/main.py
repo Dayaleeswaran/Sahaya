@@ -7,7 +7,7 @@ from fastapi.staticfiles import StaticFiles
 from loguru import logger
 
 from app.logging_config import service_logging
-from app.settings import Settings
+from app.settings import Settings, TelegramSessionError
 from app.channels.web import WebCalls, chromium_dtls_compatibility
 from app.channels.whatsapp import WhatsApp
 from app.routes import vision, web, whatsapp
@@ -38,6 +38,8 @@ async def telegram_connection(enabled: bool):
         telegram_log.error("Telegram dependencies are missing; install the API requirements")
     except (KeyError, ValueError):
         telegram_log.error("Set TG_API_ID and TG_API_HASH before enabling Telegram")
+    except TelegramSessionError as error:
+        telegram_log.error("{}", error)
     except RuntimeError:
         telegram_log.error("Telegram could not start; verify the saved session and run the login if needed")
     except Exception as error:

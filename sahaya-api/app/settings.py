@@ -1,8 +1,15 @@
+from __future__ import annotations
+
 import os
 from dataclasses import dataclass
 from pathlib import Path
+from struct import error as StructError
+from typing import TYPE_CHECKING
 
 from dotenv import load_dotenv
+
+if TYPE_CHECKING:
+    from telethon.sessions import StringSession
 
 API_DIR = Path(__file__).resolve().parents[1]
 WORKSPACE = API_DIR.parent
@@ -10,8 +17,27 @@ WORKSPACE = API_DIR.parent
 load_dotenv(API_DIR / ".env")
 
 
-def telegram_session_path() -> Path:
-    return API_DIR / "sahaya.session"
+class TelegramSessionError(RuntimeError):
+    """A Telegram session configuration error with a message safe to log."""
+
+
+def telegram_session(*, allow_new: bool = False) -> str | StringSession:
+    encoded = os.getenv("TG_SESSION_STRING", "").strip()
+    if encoded:
+        from telethon.sessions import StringSession
+
+        try:
+            session = StringSession(encoded)
+            if session.auth_key is None:
+                raise ValueError("Missing authorization key")
+        except (ValueError, StructError):
+            raise TelegramSessionError("TG_SESSION_STRING is invalid. Export a new session with telegram_login.") from None
+        return session
+
+    path = API_DIR / "sahaya.session"
+    if not allow_new and not path.is_file():
+        raise TelegramSessionError("Set TG_SESSION_STRING or run the one-time Telegram login.")
+    return str(path)
 
 
 @dataclass(frozen=True)

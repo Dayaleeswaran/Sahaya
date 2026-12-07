@@ -21,7 +21,7 @@ from app.channels.vision import VisionReply, respond_to_attachment, respond_to_f
 from app.services import chat, forms, office, voice, voice_reply
 from app.services.vision.errors import VisionError
 from app.services.vision.workflow import MAX_IMAGE_BYTES
-from app.settings import telegram_session_path
+from app.settings import TelegramSessionError, telegram_session
 from app.tasks import BackgroundTasks
 
 logger = base_logger.bind(service="telegram")
@@ -44,11 +44,9 @@ def _telegram_format(text: str) -> str:
 
 class Telegram:
     def __init__(self):
-        session = telegram_session_path()
-        if not session.is_file():
-            raise RuntimeError("Run the one-time Telegram login before enabling the channel")
+        session = telegram_session()
         self.max_calls = max(1, int(os.getenv("TG_MAX_CALLS", "3")))
-        self.client = TelegramClient(str(session), int(os.environ["TG_API_ID"]), os.environ["TG_API_HASH"],
+        self.client = TelegramClient(session, int(os.environ["TG_API_ID"]), os.environ["TG_API_HASH"],
                                      catch_up=True)
         self.calls = PyTgCalls(self.client)
         self.active: dict[int, TelegramCallTransport] = {}
@@ -66,7 +64,7 @@ class Telegram:
         # An expired session must never trigger a terminal login prompt inside the server.
         await self.client.connect()
         if not await self.client.is_user_authorized():
-            raise RuntimeError("Telegram session expired; run the one-time login")
+            raise TelegramSessionError("Telegram session expired. Run the one-time login to refresh it.")
         await self.calls.start()
         logger.info("Telegram is online")
 
