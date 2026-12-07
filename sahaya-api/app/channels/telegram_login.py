@@ -22,7 +22,7 @@ async def main():
             print("Local Telegram session saved to sahaya.session.")
         print("Keep the following line private and copy it into your hosting environment:")
         print(f"TG_SESSION_STRING={encoded}")
-        print("Set TELEGRAM_ENABLED=true and start FastAPI.")
+        print("Set TELEGRAM_ENABLED=true and run uvicorn app.entrypoints.telegram:app --port 7862.")
     finally:
         await client.disconnect()
 

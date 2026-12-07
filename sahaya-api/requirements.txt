@@ -5,3 +5,4 @@ py-tgcalls[telethon]==3.0.1
 pillow
 pymupdf
 python-multipart
+twilio>=9.14,<10

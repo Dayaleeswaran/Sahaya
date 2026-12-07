@@ -1,48 +1,67 @@
-"""Ask Twilio to ring MY_PHONE and connect the call to the Sahaya bot.
-
-Needs the optional Pipecat Twilio runner:  python -m app.services.voice -t twilio -x <NGROK_HOST>
-Run:                        python -m app.channels.twilio
-"""
+"""Twilio Media Stream transport and the outbound call utility."""
 
 import os
-import sys
 from xml.sax.saxutils import quoteattr
 
 import requests
+from fastapi import WebSocket
+from pipecat.runner.types import CallData, RunnerArguments
+from pipecat.serializers.twilio import TwilioFrameSerializer
+from pipecat.transports.websocket.fastapi import FastAPIWebsocketParams, FastAPIWebsocketTransport
 
-import app.settings  # Load the shared environment for this standalone utility.
+from app.services import voice
+from app.settings import TwilioSettings, service_enabled
 
-REQUIRED = ["TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN", "TWILIO_NUMBER", "MY_PHONE", "NGROK_HOST"]
+VOICE_PATH = "/twilio/voice"
+MEDIA_PATH = "/twilio/media"
 
 
-def main():
-    missing = [name for name in REQUIRED if not os.getenv(name)]
-    if missing:
-        sys.exit(f"Fill these in sahaya-api/.env first: {', '.join(missing)}")
+def media_url(settings: TwilioSettings) -> str:
+    return "wss://" + settings.public_base_url.removeprefix("https://") + MEDIA_PATH
 
-    sid = os.environ["TWILIO_ACCOUNT_SID"]
-    token = os.environ["TWILIO_AUTH_TOKEN"]
-    host = os.environ["NGROK_HOST"].removeprefix("https://").removeprefix("http://").rstrip("/")
 
-    twiml = (
-        "<Response><Connect>"
-        f"<Stream url={quoteattr(f'wss://{host}/ws')} />"
-        "</Connect></Response>"
+def connect_twiml(settings: TwilioSettings) -> str:
+    return f"<Response><Connect><Stream url={quoteattr(media_url(settings))} /></Connect></Response>"
+
+
+async def run_media(websocket: WebSocket, settings: TwilioSettings, call: CallData) -> None:
+    serializer = TwilioFrameSerializer(
+        stream_sid=call.stream_id,
+        call_sid=call.call_id,
+        account_sid=settings.account_sid,
+        auth_token=settings.auth_token,
     )
+    transport = FastAPIWebsocketTransport(
+        websocket=websocket,
+        params=FastAPIWebsocketParams(audio_in_enabled=True, audio_out_enabled=True, serializer=serializer),
+    )
+    await voice.run_bot(transport, RunnerArguments(call_data=call, session_id=call.call_id))
 
-    resp = requests.post(
-        f"https://api.twilio.com/2010-04-01/Accounts/{sid}/Calls.json",
-        auth=(sid, token),
-        data={"To": os.environ["MY_PHONE"], "From": os.environ["TWILIO_NUMBER"], "Twiml": twiml},
+
+def dial(settings: TwilioSettings, from_number: str, destination: str) -> None:
+    response = requests.post(
+        f"https://api.twilio.com/2010-04-01/Accounts/{settings.account_sid}/Calls.json",
+        auth=(settings.account_sid, settings.auth_token),
+        data={"To": destination, "From": from_number, "Twiml": connect_twiml(settings)},
         timeout=30,
     )
+    response.raise_for_status()
 
-    if resp.ok:
-        print(f"Calling {os.environ['MY_PHONE']} ... (call id {resp.json()['sid']})")
-        print("Answer the phone. On a trial account, press any key after the trial message.")
-    else:
-        detail = resp.json() if resp.headers.get("content-type", "").startswith("application/json") else resp.text
-        sys.exit(f"Twilio refused the call ({resp.status_code}): {detail}")
+
+def main() -> None:
+    if not service_enabled("TWILIO"):
+        raise SystemExit("Set TWILIO_ENABLED=true to place a test call.")
+    settings = TwilioSettings.from_env()
+    from_number = os.getenv("TWILIO_NUMBER", "").strip()
+    destination = (os.getenv("TWILIO_TEST_TO_NUMBER") or os.getenv("MY_PHONE", "")).strip()
+    if not (settings.configured and from_number and destination):
+        raise SystemExit("Set the Twilio account, public HTTPS URL, and both phone numbers in .env.")
+    try:
+        dial(settings, from_number, destination)
+    except requests.RequestException as error:
+        status = error.response.status_code if error.response is not None else "unreachable"
+        raise SystemExit(f"Twilio could not place the call ({status}).") from None
+    print("Twilio accepted the outbound call request.")
 
 
 if __name__ == "__main__":

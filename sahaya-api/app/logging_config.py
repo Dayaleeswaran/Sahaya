@@ -1,4 +1,4 @@
-"""Rotating application and channel logs for the FastAPI service."""
+"""Rotating application logs for each Sahaya process."""
 
 import logging
 import sys
@@ -8,7 +8,6 @@ from pathlib import Path
 
 from loguru import logger
 
-CHANNELS = ("web", "voice", "vision", "telegram", "whatsapp")
 LOG_FORMAT = "{time:YYYY-MM-DD HH:mm:ss.SSS Z} | {level:<8} | {name}:{line} | {message}"
 
 
@@ -49,7 +48,7 @@ class _AccessPathFilter(logging.Filter):
 
 
 @contextmanager
-def service_logging(log_dir: Path) -> Iterator[None]:
+def service_logging(log_dir: Path, service: str, *, components: tuple[str, ...] = ()) -> Iterator[None]:
     """Keep diagnostics available across restarts and close sinks on shutdown."""
     _configure_console()
     log_dir.mkdir(parents=True, exist_ok=True)
@@ -71,8 +70,8 @@ def service_logging(log_dir: Path) -> Iterator[None]:
     server_logger.addHandler(server_errors)
     access_logger.addFilter(access_paths)
     try:
-        handlers.append(logger.add(log_dir / "api.log", **options))
-        for channel in CHANNELS:
+        handlers.append(logger.add(log_dir / f"{service}.log", **options))
+        for channel in components:
             handlers.append(
                 logger.add(
                     log_dir / f"{channel}.log",

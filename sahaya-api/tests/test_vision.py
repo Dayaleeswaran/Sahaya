@@ -12,7 +12,7 @@ from PIL import Image
 from app.main import create_app
 from app.services.vision.documents import DocumentCheckSchema
 from app.services.vision.letters import LetterExplanationSchema
-from app.settings import Settings, WhatsAppSettings
+from app.settings import WebSettings
 
 
 def sample_image() -> bytes:
@@ -24,10 +24,10 @@ def sample_image() -> bytes:
 class VisionApiTests(unittest.TestCase):
     def setUp(self):
         root = Path(self.enterContext(tempfile.TemporaryDirectory()))
-        self.enterContext(patch("app.main.voice.keep_warm"))
+        self.enterContext(patch("app.services.voice.keep_warm"))
         self.enterContext(patch.dict("os.environ", {"SAHAYA_VISION_DATA_DIR": str(root / "vision")}))
         self.root = root
-        settings = Settings(root / "logs", root / "dist", False, WhatsAppSettings("", "", "", "", ""))
+        settings = WebSettings(root / "logs", root / "dist")
         self.client = self.enterContext(TestClient(create_app(settings)))
 
     def test_letter_and_document_uploads_return_masked_results(self):

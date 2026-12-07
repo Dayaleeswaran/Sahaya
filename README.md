@@ -31,7 +31,7 @@ Replacing an NIC, requesting a birth certificate or registering a business can m
 The aim is simple: **a clearer answer, the right papers, fewer avoidable trips.**
 
 > [!NOTE]
-> **Prototype in development.** The React assistant and the FastAPI service support chat, calls, and [document tools](sahaya-api/README.md#document-tools) on the web, WhatsApp, and Telegram. The officer console is planned.
+> **Prototype in development.** Sahaya supports chat, calls, and [document tools](sahaya-api/README.md#document-tools) on the web, WhatsApp, and Telegram. The officer console is planned.
 
 <img src="assets/sahaya-journey.svg" alt="Ask naturally, prepare with clarity, and visit with confidence. A question becomes a checklist, source references and help with the official form." width="100%">
 
@@ -144,14 +144,14 @@ flowchart TB
     class KB,PDF,REVIEW data
 ```
 
-*The diagram includes planned document and officer workflows. The web, WhatsApp, and Telegram adapters share the FastAPI app's chat, voice, and knowledge services.*
+*The diagram includes planned document and officer workflows. The web API and the Telegram, WhatsApp, and Twilio services run independently and share the chat, voice, and knowledge code.*
 
 <details>
 <summary><b>Engineering notes — behind the conversation</b></summary>
 
 | Layer | Approach |
 |:---|:---|
-| Voice | Pipecat connects Gemini Live to website, WhatsApp, and Telegram calls. |
+| Voice | Pipecat connects Gemini Live to website, WhatsApp, Telegram, and Twilio calls. |
 | Chat | Gemini Flash follows the user's language and style and retrieves official service records. |
 | Knowledge | Reviewed records are indexed with Gemini embeddings and linked to their sources. |
 | Vision | Shared image uploads support document readiness and letter explanations in the web, Telegram, and WhatsApp assistants. |
@@ -234,7 +234,7 @@ pnpm.cmd install
 pnpm.cmd dev
 ```
 
-Open the [website](http://localhost:5173) or go directly to the [assistant](http://localhost:5173/simulator). For a single-process run, build the website with `pnpm.cmd build` and restart FastAPI. It serves the build at [localhost:7861](http://localhost:7861) alongside the API and any enabled channels. See the [service setup](sahaya-api/README.md) for credentials, Telegram, WhatsApp, and logs.
+Open the [website](http://localhost:5173) or go directly to the [assistant](http://localhost:5173/assistant). To serve the website and API together, build the website with `pnpm.cmd build` and restart the web API. It serves the build at [localhost:7861](http://localhost:7861/assistant). Telegram, WhatsApp, and Twilio have independent commands in the [service setup](sahaya-api/README.md#run-locally).
 
 The source video is stored separately. To rebuild the frames, place it at `Video/Camera_gliding_through_golden_gate_67c3ae6a_1080p.mp4` and run `python sahaya-web/scripts/make_frames.py` from the repository root. This requires `numpy`, `opencv-python-headless`, `Pillow`, and `ffmpeg` on the PATH.
 
