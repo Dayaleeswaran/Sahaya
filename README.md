@@ -31,7 +31,7 @@ Replacing an NIC, requesting a birth certificate or registering a business can m
 The aim is simple: **a clearer answer, the right papers, fewer avoidable trips.**
 
 > [!NOTE]
-> **Prototype in development.** This checkout includes a React chat and call interface and a FastAPI service for the website, WhatsApp, and Telegram. The standalone [vision package](sahaya-vision/README.md) provides document checks, letter explanations, and form pre-fill for local testing. Channel integration and the officer console are planned.
+> **Prototype in development.** The React assistant and the FastAPI service support chat, calls, and [document tools](sahaya-api/README.md#document-tools) on the web, WhatsApp, and Telegram. The officer console is planned.
 
 <img src="assets/sahaya-journey.svg" alt="Ask naturally, prepare with clarity, and visit with confidence. A question becomes a checklist, source references and help with the official form." width="100%">
 
@@ -154,8 +154,8 @@ flowchart TB
 | Voice | Pipecat connects Gemini Live to website, WhatsApp, and Telegram calls. |
 | Chat | Gemini Flash follows the user's language and style and retrieves official service records. |
 | Knowledge | Reviewed records are indexed with Gemini embeddings and linked to their sources. |
-| Vision | The standalone vision package checks documents and explains letters. Upload support in the channels is planned. |
-| Forms | Official form links and Telegram PDF delivery are available. The standalone vision package can pre-fill templates for local testing. |
+| Vision | Shared image uploads support document readiness and letter explanations in the web, Telegram, and WhatsApp assistants. |
+| Forms | Sahaya sends official form links and prepares NIC PDFs. A configured template produces a filled form, while a missing template produces a labelled review sheet. |
 | Web and API | React provides the website interface. FastAPI hosts the API and can serve the built site. |
 
 Exact model IDs, language coverage, provider limits and hosting choices should be checked during implementation. They are not pinned by this documentation.
@@ -172,7 +172,7 @@ Exact model IDs, language coverage, provider limits and hosting choices should b
 | Brand and documentation | Supplied logo, animated intro and README assets | Review the story and accessibility with the team. |
 | Voice and chat | React chat and calls with optional WhatsApp and Telegram integrations | Validate each channel with real conversations. |
 | Knowledge and officer console | Source-linked service records with semantic and keyword search | Build the officer review workflow. |
-| Document and form tools | Official form links, Telegram PDF delivery, and a standalone vision package | Connect uploads and vision results to the channels. |
+| Document and form tools | Document checks, letter explanations, and NIC PDF preparation on all three channels | Validate the flows with synthetic images and the installed official templates. |
 | Evaluation | No results supplied | Run native-speaker and task-completion evaluations. |
 | Public demo | No published URL supplied | Record a working walkthrough. |
 

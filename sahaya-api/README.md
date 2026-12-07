@@ -32,7 +32,7 @@ Run the offline route and lifecycle tests from this directory with `python -m un
 
 ### WhatsApp
 
-Set `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_APP_SECRET`, and `WHATSAPP_WEBHOOK_VERIFICATION_TOKEN`. In Meta, set your public HTTPS callback to `/whatsapp`, enter the verification token, and subscribe to messages and calls. The same FastAPI process handles both. Photos and voice notes receive a prompt to send text or place a call.
+Set `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_APP_SECRET`, and `WHATSAPP_WEBHOOK_VERIFICATION_TOKEN`. In Meta, set your public HTTPS callback to `/whatsapp`, enter the verification token, and subscribe to messages and calls. The same FastAPI process handles both. Captioned images use the shared document tools.
 
 ### Telegram
 
@@ -46,6 +46,16 @@ Telegram handles text, voice notes, locations, calls, and callbacks in the API p
 
 `TG_MAX_CALLS` sets the simultaneous call limit, with three lines by default. Each call has its own Gemini Live session. Telegram also answers messages received while offline if they are less than one hour old.
 
+## Document tools
+
+- **Web** — Open **Documents** in the assistant to explain a letter, check documents, or prepare a NIC PDF. Letter explanations use one photo. A readiness check accepts up to four JPEG, PNG, or WebP photos, with a 5 MB limit per file.
+- **Telegram and WhatsApp** — Attach a photo with `/explain en` or `/check nic_lost en` as its caption. Use `si` for Sinhala, `ta` for Tamil, and `en` for English. Checks use one photo per message. Send `/vision` to see the approved service IDs and supported form fields.
+- **Messaging PDF** — Send `/prefill nic_lost` followed by one `key=value` per line, such as `name_en_given=Sample`. Sahaya sends the result back as a PDF attachment.
+
+For filled official PDFs, put the matching DRP Form B PDF at `data/vision/forms/drp-form-b.pdf` under `sahaya-api`. Service-specific templates can use `nic_first_time.pdf`, `nic_lost.pdf`, or `nic_damaged.pdf`. Add Noto Sinhala and Tamil `.ttf` fonts under `data/vision/fonts` for those scripts. `SAHAYA_VISION_DATA_DIR` can point at an alternate asset directory. When a template is unavailable, Sahaya returns a labelled review sheet.
+
+Uploads are processed in memory. Gemini receives the normalized image for analysis, and results mask full NIC numbers. Run local checks with synthetic photos. `VISION_MODEL` and `VISION_LOCATION` override the model and region for document analysis.
+
 ## Logs
 
 The app creates rotating UTF-8 logs in `sahaya-api/logs`. Override the directory with `SAHAYA_LOG_DIR`. Files rotate at 5 MB with a 14-day archive retention policy.
@@ -55,6 +65,7 @@ The app creates rotating UTF-8 logs in `sahaya-api/logs`. Override the directory
 | `api.log` | Combined application messages and server warnings and errors |
 | `web.log` | Website chat requests and call signaling |
 | `voice.log` | Shared call pipeline and Pipecat lifecycle |
+| `vision.log` | Document analysis and PDF generation events |
 | `whatsapp.log` | Webhook, delivery, and call events |
 | `telegram.log` | Connection, messaging, and call events |
 
