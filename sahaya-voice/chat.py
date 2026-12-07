@@ -56,30 +56,63 @@ def _whatsapp_format(text: str) -> str:
 
 
 STYLE_PROMPT = """\
-The user wrote this WhatsApp message:
-<<<{user}>>>
+You fix the language of an assistant's chat reply. You never answer the user yourself.
 
-Rewrite the assistant reply below so ALL of it is in exactly the same language and letters as the user's message:
-- Sinhala script -> Sinhala script. Tamil script -> Tamil script.
-- Singlish (Sinhala words in English letters) -> Singlish. Tanglish (Tamil words in English letters) -> Tanglish.
-- Plain English -> return the reply unchanged.
-Translate every sentence, step, document name and note. Keep office names, place names, "NIC", phone numbers,
-opening hours, link markers like [[L1]], emoji, the source names (e.g. "Google Maps") and the *bold* / numbered /
-• list formatting exactly. Do not add or remove any facts.
-Return only the rewritten reply.
+Target language: {target}
+({target_note})
 
-Assistant reply:
-<<<{reply}>>>"""
+Output the ASSISTANT REPLY below in the target language, with the same meaning. If it is already in the target
+language, output it unchanged. Translate every sentence, step, document name and note. Keep office names, place
+names, "NIC", every number (fees, phone numbers, dates, times), link markers like [[L1]], emoji, source names
+(e.g. "Google Maps") and the *bold* / numbered / • list formatting exactly. Do not add or remove any facts.
+Output only the rewritten reply.
+
+ASSISTANT REPLY:
+{reply}"""
+
+_TARGET_NOTES = {
+    "English": "plain, simple English",
+    "Singlish": "Sinhala words written in English letters, e.g. \"Oyage NIC eka nathi unama karanna one deval:\" "
+                "(in Singlish \"mama\" means \"I\")",
+    "Tanglish": "Tamil words written in English letters, e.g. \"Ungal NIC tholainjiruchu na, neenga seiya vendiyathu:\"",
+    "Sinhala": "Sinhala script (සිංහල)",
+    "Tamil": "Tamil script (தமிழ்)",
+}
 
 _SI = re.compile(r"[඀-෿]")
 _TA = re.compile(r"[஀-௿]")
+
+# Common Sinhala / Tamil words people type in English letters. A message with none of them is treated as English.
+_SINGLISH = set("""eka ekak ekata ekka mage mata mama oya oyage oyata oyala api apita mokada mokakda monawada kohomada
+koheda kohenda kiyada kiyanna karanna karanne karapu karala nathi naththe naha una wuna unama giya wela wenna
+puluwanda puluwan puluwand denna dennako ganna gannako yanna evanna ewanna ewanawada thiyenawa tiyenawa thiyanawa
+thiyenne tiyenne gana ganna oneda onida ona oni ane aney hari harida neda nedda ithin dan ada heta wage nisa
+walata wala ge gihin aran kiyala balanna danna dannawa""".split())
+_TANGLISH = set("""en enna ennai enakku ungal unga ungalukku ungaloda naan nan naanga pannanum pannunga panna panren
+pannalam kaanom kaanala venum vendum irukku iruku illa illai epdi eppadi enga engae yenna sollunga anuppunga
+tholainjiruchu tholanjiruchu tholanjirichu tholainthathu seiyanum seiyya aachu achu poganum vanakkam nandri sari
+ippo inga anga aana athu ithu edhu yaaru""".split())
+
+
+def _target_style(user_text: str) -> str:
+    """The language the reply must be in, decided from the user's latest message (not the chat history)."""
+    if _SI.search(user_text):
+        return "Sinhala"
+    if _TA.search(user_text):
+        return "Tamil"
+    words = re.findall(r"[a-z]+", user_text.lower())
+    si, ta = sum(w in _SINGLISH for w in words), sum(w in _TANGLISH for w in words)
+    if si or ta:
+        return "Singlish" if si >= ta else "Tanglish"
+    return "English"
+
 
 def _needs_style_pass(user_text: str, answer: str) -> bool:
     """Skip the extra step when it can't change anything: a script message whose reply is already in that script."""
     if _SI.search(user_text) or _TA.search(user_text):
         words = re.findall(r"[A-Za-z]{3,}", re.sub(r"https?://\S+", "", answer))
         return len(words) > 12  # many English words left in a Sinhala/Tamil reply
-    return True  # Latin letters: could be English, Singlish or Tanglish — let the model decide
+    return True  # Latin letters: English, Singlish or Tanglish — the reply may follow older messages, so check
 
 
 _LINK = re.compile(r"https?://[^\s)>\]]+")
@@ -113,6 +146,13 @@ def _tidy(text: str) -> str:
     return text.removeprefix("<<<").removesuffix(">>>").strip()
 
 
+def _same_words(a: str, b: str) -> bool:
+    """True if two texts are the same words (ignoring case and punctuation) — catches a rewrite that just repeats
+    the user's message instead of rewriting the reply."""
+    words = lambda t: re.findall(r"\w+", t.lower())
+    return words(a) == words(b) or (len(words(b)) >= 2 and words(a)[:len(words(b))] == words(b))
+
+
 def _faithful(original: str, rewritten: str | None) -> str | None:
     """The rewritten text with the exact links put back, or None if a link or any number (fee, phone, date) changed."""
     if not rewritten:
@@ -126,18 +166,20 @@ def _faithful(original: str, rewritten: str | None) -> str | None:
 
 async def _match_style(user_text: str, answer: str) -> str:
     masked, _ = _mask_links(answer)
+    target = _target_style(user_text)
     for attempt in range(2):
         try:
             response = await _get_client().aio.models.generate_content(
                 model=os.getenv("STYLE_MODEL", "gemini-3.5-flash-lite"),
-                contents=STYLE_PROMPT.format(user=user_text, reply=masked),
+                contents=STYLE_PROMPT.format(target=target, target_note=_TARGET_NOTES[target], reply=masked),
                 config=types.GenerateContentConfig(temperature=0 if attempt == 0 else 0.3),
             )
         except Exception as e:
             logger.warning(f"Style pass skipped: {e}")
             return answer
         restored = _faithful(answer, _tidy(response.text or ""))
-        if restored is not None:
+        echoed = restored is not None and _same_words(restored, user_text) and not _same_words(answer, user_text)
+        if restored is not None and not echoed:
             return restored
         logger.warning(f"Style pass attempt {attempt + 1} changed a link or a number (fee/phone/date); retrying")
     return answer  # never send a rewritten fee or link: the original reply is correct
