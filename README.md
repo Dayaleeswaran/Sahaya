@@ -217,24 +217,8 @@ Sahaya/
     └── logs/                   Local rotating logs, created at startup
 ```
 
-**Start FastAPI** in PowerShell from the repository root. For a fresh checkout, copy `sahaya-api/.env.example` to `sahaya-api/.env` and fill in your Gemini settings before starting.
-
-```powershell
-cd sahaya-api
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 7861
-```
-
-**Start Vite** in a second PowerShell terminal from the repository root.
-
-```powershell
-cd sahaya-web
-pnpm.cmd install
-pnpm.cmd dev
-```
-
-Open the [website](http://localhost:5173) or go directly to the [assistant](http://localhost:5173/assistant). To serve the website and API together, build the website with `pnpm.cmd build` and restart the web API. It serves the build at [localhost:7861](http://localhost:7861/assistant). Telegram, WhatsApp, and Twilio have independent commands in the [service setup](sahaya-api/README.md#run-locally).
+- [API and channel setup](sahaya-api/README.md) covers Python, Google AI credentials, and the independent commands for the web API, Telegram, WhatsApp, and Twilio.
+- [Web setup](sahaya-web/README.md) covers pnpm, Vite environment settings, using the assistant, and serving the production build.
 
 The source video is stored separately. To rebuild the frames, place it at `Video/Camera_gliding_through_golden_gate_67c3ae6a_1080p.mp4` and run `python sahaya-web/scripts/make_frames.py` from the repository root. This requires `numpy`, `opencv-python-headless`, `Pillow`, and `ffmpeg` on the PATH.
 

@@ -1,4 +1,5 @@
 node_modules/
+/sahaya-web/.env*.local
 dist/
 *.mp4
 *.mov

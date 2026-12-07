@@ -4,18 +4,17 @@ The web API, Telegram, WhatsApp, and Twilio are independent FastAPI processes. T
 
 ## Run locally
 
-From `sahaya-api` in PowerShell, set up the environment once. Copy the example only if you need to create a new `.env`.
+From `sahaya-api` in PowerShell, create a virtual environment and install the Python dependencies.
 
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
-Copy-Item .env.example .env
 ```
 
-For Vertex AI, set `USE_VERTEX=true`, `GOOGLE_CLOUD_PROJECT`, and `GOOGLE_CLOUD_LOCATION`. Run `gcloud auth application-default login` with access to the Google Cloud project. For Gemini API-key authentication, set `USE_VERTEX=false` and `GOOGLE_API_KEY`.
+On macOS or Linux, activate it with `source .venv/bin/activate`. If PowerShell blocks activation, replace `python` in the commands below with `.\.venv\Scripts\python.exe`.
 
-Start only the services you want, each in its own terminal or hosting process. A disabled service returns HTTP 503 from its health endpoint. The API defaults to enabled. Channels default to disabled and only check their own configuration.
+After [configuring the environment](#configure-the-api-environment), start each service you want in its own terminal from `sahaya-api`, with the virtual environment active. The API defaults to enabled. The other three services are opt-in.
 
 | Service | Enable setting | Command | Health |
 | --- | --- | --- | --- |
@@ -24,13 +23,36 @@ Start only the services you want, each in its own terminal or hosting process. A
 | WhatsApp | `WHATSAPP_ENABLED=true` | `python -m uvicorn app.entrypoints.whatsapp:app --host 127.0.0.1 --port 7863` | [WhatsApp health](http://127.0.0.1:7863/health) |
 | Twilio | `TWILIO_ENABLED=true` | `python -m uvicorn app.entrypoints.twilio:app --host 127.0.0.1 --port 7864` | [Twilio health](http://127.0.0.1:7864/health) |
 
-For example, set `TELEGRAM_ENABLED=true` and run just the Telegram command to run the bot on its own. Add any other channel by starting its command separately. To migrate an existing deployment, move its channel processes to the new commands. Existing environment credentials can stay in `sahaya-api/.env`. Set the new WhatsApp or Twilio flag before starting that channel.
+The health endpoints report whether each service is ready. Disabled or unconfigured services return HTTP 503. Telegram, WhatsApp, and Twilio can each run without starting the web API.
 
-### Website
+## Configure the API environment
 
-Run `pnpm.cmd dev` in `sahaya-web` for development and open [Sahaya Assistant](http://localhost:5173/assistant). Vite forwards `/api` to the web API on port 7861. For a single website process, build the frontend with `pnpm.cmd build`, start the web API, and open [Sahaya Assistant](http://localhost:7861/assistant). Existing `/simulator` links continue to work.
+Copy [`.env.example`](.env.example) to `.env` in `sahaya-api` if you do not already have one. The Python entry points load that file regardless of where you start them. Restart affected processes after changing settings.
 
-Set `SAHAYA_API_URL` in the web app's Vite environment if you change the local API address. Use `VITE_WHATSAPP_URL` to point the website's WhatsApp button at your WhatsApp account.
+| Settings group | What to configure |
+| --- | --- |
+| Google AI, shared | For Vertex AI, set `USE_VERTEX=true`, `GOOGLE_CLOUD_PROJECT`, and `GOOGLE_CLOUD_LOCATION`, then run `gcloud auth application-default login` with a Google account that has project access. For a Gemini API key, set `USE_VERTEX=false` and `GOOGLE_API_KEY`. |
+| Services | Enable the processes you intend to run. Find the channel-specific settings below. |
+| Models and data | The example lists optional overrides for chat, voice, document analysis, and the knowledge base. |
+| Logging | Override the default `logs` directory with `SAHAYA_LOG_DIR`. |
+
+Keep provider credentials in `.env` or your hosting provider's secret settings. The [web setup guide](../sahaya-web/README.md#configure-the-web-environment) covers the frontend settings.
+
+## Use the web API
+
+With the web API running, open the [interactive API documentation](http://127.0.0.1:7861/docs) or send a text question from PowerShell.
+
+```powershell
+$body = @{
+    session_id = [guid]::NewGuid().ToString()
+    message = "What should I bring to replace a lost NIC?"
+} | ConvertTo-Json
+Invoke-RestMethod -Method Post -Uri http://127.0.0.1:7861/api/chat -ContentType 'application/json' -Body $body
+```
+
+Reuse the same `session_id` for follow-up messages. The [web README](../sahaya-web/README.md) covers chat, voice calls, and document uploads in the browser.
+
+## Use the messaging and phone services
 
 ### Telegram
 
@@ -50,7 +72,9 @@ Set `TWILIO_ENABLED=true`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, and `TWILI
 
 For an outbound test call, also set `TWILIO_NUMBER` and `TWILIO_TEST_TO_NUMBER`. With the Twilio service already reachable, run `python -m app.channels.twilio`. This command places a real call. The mocked suite makes no calls.
 
-Run the offline tests from `sahaya-api` with `python -m unittest discover -s tests`. The provider tests use synthetic requests and mock outbound calls.
+## Run tests
+
+From `sahaya-api`, run `python -m unittest discover -s tests`. The provider tests use synthetic requests and mock outbound calls.
 
 ## Document tools
 
