@@ -74,7 +74,6 @@ Assistant reply:
 _SI = re.compile(r"[඀-෿]")
 _TA = re.compile(r"[஀-௿]")
 
-
 def _needs_style_pass(user_text: str, answer: str) -> bool:
     """Skip the extra step when it can't change anything: a script message whose reply is already in that script."""
     if _SI.search(user_text) or _TA.search(user_text):
@@ -103,23 +102,45 @@ def _unmask_links(text: str, links: list[str]) -> str | None:
     return text
 
 
-async def _match_style(user_text: str, answer: str) -> str:
-    masked, links = _mask_links(answer)
-    try:
-        response = await _get_client().aio.models.generate_content(
-            model=os.getenv("STYLE_MODEL", "gemini-3.5-flash-lite"),
-            contents=STYLE_PROMPT.format(user=user_text, reply=masked),
-            config=types.GenerateContentConfig(temperature=0),
-        )
-        styled = (response.text or "").strip()
-    except Exception as e:
-        logger.warning(f"Style pass skipped: {e}")
-        return answer
-    restored = _unmask_links(styled, links) if styled else None
-    if restored is None:
-        logger.warning("Style pass changed or dropped a link; keeping the original reply")
-        return answer
+def _numbers(text: str) -> set[str]:
+    """Every number in the text (fees, phone numbers, dates, times), outside links. A rewrite must keep them all."""
+    return {n.replace(",", "") for n in re.findall(r"\d+(?:[.,]\d+)*", _LINK.sub("", text))}
+
+
+def _tidy(text: str) -> str:
+    """Remove the <<< >>> delimiters and invisible characters a model sometimes copies into its answer."""
+    text = re.sub(r"[​⁠﻿]", "", text.strip())
+    return text.removeprefix("<<<").removesuffix(">>>").strip()
+
+
+def _faithful(original: str, rewritten: str | None) -> str | None:
+    """The rewritten text with the exact links put back, or None if a link or any number (fee, phone, date) changed."""
+    if not rewritten:
+        return None
+    masked, links = _mask_links(original)
+    restored = _unmask_links(rewritten, links)
+    if restored is None or _numbers(restored) != _numbers(original):
+        return None
     return restored
+
+
+async def _match_style(user_text: str, answer: str) -> str:
+    masked, _ = _mask_links(answer)
+    for attempt in range(2):
+        try:
+            response = await _get_client().aio.models.generate_content(
+                model=os.getenv("STYLE_MODEL", "gemini-3.5-flash-lite"),
+                contents=STYLE_PROMPT.format(user=user_text, reply=masked),
+                config=types.GenerateContentConfig(temperature=0 if attempt == 0 else 0.3),
+            )
+        except Exception as e:
+            logger.warning(f"Style pass skipped: {e}")
+            return answer
+        restored = _faithful(answer, _tidy(response.text or ""))
+        if restored is not None:
+            return restored
+        logger.warning(f"Style pass attempt {attempt + 1} changed a link or a number (fee/phone/date); retrying")
+    return answer  # never send a rewritten fee or link: the original reply is correct
 
 
 TRANSLATE_PROMPT = """\
@@ -166,11 +187,11 @@ async def translate(text: str, lang: str) -> str | None:
                 contents=TRANSLATE_PROMPT.format(language=language, text=masked),
                 config=types.GenerateContentConfig(temperature=0),
             )
-            out = (response.text or "").strip().removeprefix("<<<").removesuffix(">>>").strip()
-            out = _unmask_links(out, links) if out else None
+            out = _faithful(text, _tidy(response.text or ""))
             if out and _clean_script(out, lang):
                 return out
-            logger.warning(f"Translation attempt {attempt + 1} had letters from other scripts or changed a link; retrying")
+            logger.warning(f"Translation attempt {attempt + 1} had letters from other scripts or changed a link or "
+                           f"number; retrying")
         except Exception as e:
             logger.warning(f"Translation attempt {attempt + 1} failed: {e}")
     return None
