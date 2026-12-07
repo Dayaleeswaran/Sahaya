@@ -118,6 +118,7 @@ class TelegramCallTransport(BaseTransport):
         self._input = _TelegramInput(self, params, name="TelegramInput")
         self._output = _TelegramOutput(self, params, name="TelegramOutput")
         self._connected = False
+        self.audio_logged = False  # first audio frame of this call logged
         self._register_event_handler("on_client_connected")
         self._register_event_handler("on_client_disconnected")
 
@@ -156,9 +157,10 @@ class TelegramCallTransport(BaseTransport):
 # loop (creating it at import time gave "Future attached to a different loop" when answering calls).
 client: TelegramClient
 calls: PyTgCalls
-active: dict[int, TelegramCallTransport] = {}
+active: dict[int, TelegramCallTransport] = {}   # chat id -> call; each call has its own Gemini Live session
 _tasks: set[asyncio.Task] = set()
-_first_frame_logged = False
+# Calls at the same time. Each one is a separate Gemini Live session (billed per minute) — raise with care.
+MAX_CALLS = max(1, int(os.getenv("TG_MAX_CALLS", "3")))
 
 
 def _spawn(coro):
@@ -190,16 +192,22 @@ async def _connect(chat_id: int, outgoing: bool = False) -> Exception | None:
     return None
 
 
+def _lines_full() -> bool:
+    return len(active) >= MAX_CALLS
+
+
 async def on_incoming_call(_, update: ChatUpdate):
     chat_id = update.chat_id
-    if active:
-        logger.info(f"Incoming call from …{str(chat_id)[-4:]} while busy: declining")
+    if chat_id in active:  # the same caller is already connected (repeated update)
+        return
+    if _lines_full():
+        logger.info(f"Incoming call from …{str(chat_id)[-4:]}: all {MAX_CALLS} lines busy, declining")
         try:
             await calls.leave_call(chat_id)
         except Exception as e:
             logger.debug(f"decline failed: {e}")
         return
-    logger.info(f"Incoming Telegram call from …{str(chat_id)[-4:]}: answering")
+    logger.info(f"Incoming Telegram call from …{str(chat_id)[-4:]}: answering ({len(active) + 1}/{MAX_CALLS} lines)")
     await _connect(chat_id)
 
 
@@ -220,8 +228,11 @@ def _callback_tool(user_id: int):
     async def call_me_back() -> dict:
         """Call the user on Telegram right now so they can talk to Sahaya by voice. Use this ONLY when the user asks
         Sahaya to call them (e.g. "call me", "can you call me?", "මට call කරන්න", "என்னை அழையுங்கள்")."""
-        if active:
-            return {"status": "busy", "message": "Sahaya is on another call. Ask the user to try again in a few minutes."}
+        if user_id in active:
+            return {"status": "already_on_call", "message": "The user is already on a call with Sahaya."}
+        if _lines_full():
+            return {"status": "busy", "message": "All of Sahaya's call lines are busy. Ask the user to try again in a "
+                                                 "few minutes, or to call Sahaya with the 📞 button."}
         last = _last_callback.get(user_id, 0.0)
         if time.monotonic() - last < CALLBACK_COOLDOWN_SECS:
             return {"status": "too_soon",
@@ -295,13 +306,13 @@ async def _run_call(transport: TelegramCallTransport):
 
 
 async def on_frames(_, update: StreamFrames):
-    global _first_frame_logged
     transport = active.get(update.chat_id)
     if not transport:
         return
-    if not _first_frame_logged:
-        _first_frame_logged = True
-        logger.info(f"Receiving caller audio (device={update.device}, {len(update.frames[0].frame)} bytes/frame)")
+    if not transport.audio_logged:
+        transport.audio_logged = True
+        logger.info(f"Receiving audio from …{str(update.chat_id)[-4:]} (device={update.device}, "
+                    f"{len(update.frames[0].frame)} bytes/frame)")
     for f in update.frames:
         await transport.feed(f.frame)
 
