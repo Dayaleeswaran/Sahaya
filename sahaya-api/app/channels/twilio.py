@@ -9,7 +9,7 @@ from pipecat.runner.types import CallData, RunnerArguments
 from pipecat.serializers.twilio import TwilioFrameSerializer
 from pipecat.transports.websocket.fastapi import FastAPIWebsocketParams, FastAPIWebsocketTransport
 
-from app.services import voice
+from app.services.voice import pipeline
 from app.settings import TwilioSettings, service_enabled
 
 VOICE_PATH = "/twilio/voice"
@@ -35,7 +35,7 @@ async def run_media(websocket: WebSocket, settings: TwilioSettings, call: CallDa
         websocket=websocket,
         params=FastAPIWebsocketParams(audio_in_enabled=True, audio_out_enabled=True, serializer=serializer),
     )
-    await voice.run_bot(transport, RunnerArguments(call_data=call, session_id=call.call_id))
+    await pipeline.run_bot(transport, RunnerArguments(call_data=call, session_id=call.call_id))
 
 
 def dial(settings: TwilioSettings, from_number: str, destination: str) -> None:

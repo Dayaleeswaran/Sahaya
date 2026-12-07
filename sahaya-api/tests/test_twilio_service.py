@@ -19,7 +19,7 @@ PUBLIC_MEDIA = "wss://voice.example.test/twilio/media"
 class TwilioServiceTests(unittest.TestCase):
     def setUp(self):
         directory = Path(self.enterContext(tempfile.TemporaryDirectory()))
-        self.enterContext(patch("app.services.voice.keep_warm", new_callable=AsyncMock))
+        self.enterContext(patch("app.services.voice.gemini.keep_warm", new_callable=AsyncMock))
         self.client = self.enterContext(TestClient(create_app(SETTINGS, enabled=True, log_dir=directory)))
         self.signer = RequestValidator(SETTINGS.auth_token)
 
@@ -41,7 +41,7 @@ class TwilioServiceTests(unittest.TestCase):
         self.assertEqual(self.client.get("/whatsapp").status_code, 404)
 
     def test_media_rejects_bad_signature_before_audio_pipeline(self):
-        with patch("app.services.voice.run_bot", new_callable=AsyncMock) as pipeline:
+        with patch("app.services.voice.pipeline.run_bot", new_callable=AsyncMock) as pipeline:
             with self.assertRaises(WebSocketDisconnect) as error:
                 with self.client.websocket_connect("/twilio/media", headers={"x-twilio-signature": "invalid"}):
                     self.fail("Unauthenticated websocket accepted")
@@ -50,7 +50,7 @@ class TwilioServiceTests(unittest.TestCase):
 
     def test_signed_media_uses_the_shared_voice_pipeline(self):
         signature = self.signer.compute_signature(SETTINGS.public_base_url + "/twilio/media/", {})
-        with patch("app.services.voice.run_bot", new_callable=AsyncMock) as pipeline:
+        with patch("app.services.voice.pipeline.run_bot", new_callable=AsyncMock) as pipeline:
             with self.client.websocket_connect("/twilio/media", headers={"x-twilio-signature": signature}) as ws:
                 ws.send_json({"event": "connected", "protocol": "Call", "version": "1.0.0"})
                 ws.send_json({"event": "start", "start": {"streamSid": "MZtest", "callSid": "CAtest"}})

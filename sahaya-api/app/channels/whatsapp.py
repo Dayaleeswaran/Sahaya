@@ -12,7 +12,8 @@ from pipecat.transports.whatsapp.client import WhatsAppClient
 
 from app.channels.vision import VisionReply, respond_to_attachment, respond_to_form
 from app.channels.whatsapp_media import IMAGE_TYPES, WhatsAppMedia
-from app.services import chat, voice
+from app.services import chat
+from app.services.voice import pipeline
 from app.services.vision.errors import VisionError
 from app.settings import WhatsAppSettings
 from app.tasks import BackgroundTasks
@@ -98,7 +99,7 @@ class WhatsApp:
             )
             runner.handle_sigint = False
             with logger.contextualize(service="whatsapp"):
-                await voice.bot(runner)
+                await pipeline.run_webrtc(runner)
 
         await self._calls.handle_webhook_request(request, on_connected)
 

@@ -7,7 +7,7 @@ from OpenSSL import SSL
 from pipecat.runner.types import SmallWebRTCRunnerArguments
 from pipecat.transports.smallwebrtc.connection import SmallWebRTCConnection
 
-from app.services import voice
+from app.services.voice import pipeline
 from app.tasks import BackgroundTasks
 
 log = logger.bind(service="web")
@@ -74,7 +74,7 @@ class WebCalls:
 
     async def _run_pipeline(self, runner: SmallWebRTCRunnerArguments, peer_id: str):
         try:
-            await voice.bot(runner)
+            await pipeline.run_webrtc(runner)
         finally:
             await self.disconnect(peer_id)
 

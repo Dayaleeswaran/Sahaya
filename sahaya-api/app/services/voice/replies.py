@@ -1,6 +1,6 @@
 """Voice-note replies: turn a chat answer into a short spoken OGG/Opus voice note (Gemini text-to-speech).
 
-Local test:  python voice_reply.py "කරුණාකර ඔබේ පොලිස් වාර්තාව රැගෙන එන්න."   (writes reply.ogg)
+Local test:  python -m app.services.voice.replies "කරුණාකර ඔබේ පොලිස් වාර්තාව රැගෙන එන්න."   (writes reply.ogg)
 """
 
 import asyncio
@@ -16,7 +16,7 @@ import numpy as np
 from google.genai import types
 from loguru import logger
 
-from .chat import _get_client
+from app.services.chat import _get_client
 
 TTS_RATE = 24000
 MAX_SPOKEN_CHARS = 900  # a voice note of about one minute; the full details are in the text message

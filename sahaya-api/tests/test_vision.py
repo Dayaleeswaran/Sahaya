@@ -24,7 +24,7 @@ def sample_image() -> bytes:
 class VisionApiTests(unittest.TestCase):
     def setUp(self):
         root = Path(self.enterContext(tempfile.TemporaryDirectory()))
-        self.enterContext(patch("app.services.voice.keep_warm"))
+        self.enterContext(patch("app.services.voice.gemini.keep_warm"))
         self.enterContext(patch.dict("os.environ", {"SAHAYA_VISION_DATA_DIR": str(root / "vision")}))
         self.root = root
         settings = WebSettings(root / "logs", root / "dist")

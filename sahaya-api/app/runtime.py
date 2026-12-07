@@ -15,10 +15,10 @@ def health_response(service: str, state: str) -> JSONResponse:
 
 @asynccontextmanager
 async def voice_warmup():
-    from app.services import voice
+    from app.services.voice import gemini
 
     tasks = BackgroundTasks()
-    tasks.start(voice.keep_warm(), service="voice", name="Voice credential warmup")
+    tasks.start(gemini.keep_warm(), service="voice", name="Voice credential warmup")
     try:
         yield
     finally:

@@ -1,44 +1,18 @@
-"""Sahaya voice bot: Pipecat + Gemini Live.
-
-Run:  python -m app.services.voice      then open http://localhost:7860 and click Connect.
-"""
+"""Gemini Live setup, credential caching, and voice warmup."""
 
 import asyncio
 import datetime
 import os
 import ssl
-import sys
 import threading
-
-# Windows consoles default to cp1252; Sinhala/Tamil text and Pipecat's banner need UTF-8.
-for _stream in (sys.stdout, sys.stderr):
-    if hasattr(_stream, "reconfigure"):
-        _stream.reconfigure(encoding="utf-8", errors="replace")
 
 import certifi
 from loguru import logger as base_logger
-from pipecat.frames.frames import LLMRunFrame
-from pipecat.pipeline.pipeline import Pipeline
-from pipecat.pipeline.runner import PipelineRunner
-from pipecat.pipeline.task import PipelineParams, PipelineTask
-from pipecat.processors.aggregators.llm_context import LLMContext
-from pipecat.processors.aggregators.llm_response_universal import (
-    LLMContextAggregatorPair,
-    LLMUserAggregatorParams,
-)
-from pipecat.runner.types import RunnerArguments
-from pipecat.runner.utils import create_transport
 from pipecat.services.google.gemini_live.llm import GeminiLiveLLMService
 from pipecat.services.google.gemini_live.vertex.llm import GeminiLiveVertexLLMService
 from pipecat.services.google.utils import _vertex_credentials
-from pipecat.transports.base_transport import BaseTransport, TransportParams
-from pipecat.turns.user_stop import SpeechTimeoutUserTurnStopStrategy
-from pipecat.turns.user_turn_strategies import UserTurnStrategies
-from pipecat.transports.websocket.fastapi import FastAPIWebsocketParams
 
-from .prompt import GREETING_TRIGGER, SYSTEM_INSTRUCTION
-from .quiet import QuietMode
-from .tools import TOOLS, CallContext, make_tools
+from app.services.prompt import SYSTEM_INSTRUCTION
 
 logger = base_logger.bind(service="voice")
 
@@ -145,70 +119,3 @@ def make_llm(tools=None):
     # the session is not dropped and reopened (~2.5 s) just before the greeting.
     llm._sync_registered_tool_handlers(None)
     return llm
-
-
-async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
-    # Channels that can message the caller (Telegram calls) pass a "send_chat" function: those calls get per-call
-    # tools that remember what was found and can send it to the caller's chat. Other calls use the shared tools.
-    body = getattr(runner_args, "body", None)
-    send_chat = body.get("send_chat") if isinstance(body, dict) else None
-    send_file = body.get("send_file") if isinstance(body, dict) else None  # official form PDFs
-    tools = make_tools(CallContext(send=send_chat, send_file=send_file)) if send_chat else TOOLS
-    llm = make_llm(tools)  # tools on the service, not the context: no reconnect before the greeting
-
-    context = LLMContext(messages=[{"role": "user", "content": GREETING_TRIGGER}])
-    # Gemini Live detects the end of the caller's turn itself. Pipecat's default local "Smart Turn" model would be
-    # loaded again for every call (~3 s before the greeting), so a plain pause-based end of turn is used instead.
-    aggregators = LLMContextAggregatorPair(
-        context,
-        user_params=LLMUserAggregatorParams(
-            user_turn_strategies=UserTurnStrategies(stop=[SpeechTimeoutUserTurnStopStrategy()])
-        ),
-    )
-    quiet = QuietMode()  # "stop talking" -> silent until the caller says "Sahaya"
-
-    pipeline = Pipeline(
-        [
-            transport.input(),
-            aggregators.user(),
-            quiet.listener,
-            llm,
-            quiet.gate,
-            transport.output(),
-            aggregators.assistant(),
-        ]
-    )
-
-    task = PipelineTask(pipeline, params=PipelineParams(enable_metrics=True))
-
-    @transport.event_handler("on_client_connected")
-    async def on_client_connected(transport, client):
-        logger.info("Caller connected")
-        await task.queue_frames([LLMRunFrame()])
-
-    @transport.event_handler("on_client_disconnected")
-    async def on_client_disconnected(transport, client):
-        logger.info("Caller disconnected")
-        await task.cancel()
-
-    runner = PipelineRunner(handle_sigint=runner_args.handle_sigint)
-    await runner.run(task)
-
-
-async def bot(runner_args: RunnerArguments):
-    """Entry point used by the Pipecat development runner."""
-    transport_params = {
-        # Browser call (http://localhost:7860)
-        "webrtc": lambda: TransportParams(audio_in_enabled=True, audio_out_enabled=True),
-        # Phone call through Twilio Media Streams (serializer is set by the runner)
-        "twilio": lambda: FastAPIWebsocketParams(audio_in_enabled=True, audio_out_enabled=True),
-    }
-    transport = await create_transport(runner_args, transport_params)
-    await run_bot(transport, runner_args)
-
-
-if __name__ == "__main__":
-    from pipecat.runner.run import main
-
-    threading.Thread(target=warm_up, daemon=True).start()  # token ready before the first web call
-    main()

@@ -21,7 +21,7 @@ from app.settings import WebSettings, WhatsAppSettings
 
 class ServiceEntrypointTests(unittest.TestCase):
     def setUp(self):
-        self.enterContext(patch("app.services.voice.keep_warm", new_callable=AsyncMock))
+        self.enterContext(patch("app.services.voice.gemini.keep_warm", new_callable=AsyncMock))
         directory = self.enterContext(tempfile.TemporaryDirectory())
         self.root = Path(directory)
         self.dist = self.root / "dist"
@@ -132,7 +132,7 @@ class ServiceEntrypointTests(unittest.TestCase):
 
         with (
             patch.object(WhatsAppClient, "handle_webhook_request", side_effect=accept_call),
-            patch("app.services.voice.bot", new_callable=AsyncMock) as pipeline,
+            patch("app.services.voice.pipeline.run_webrtc", new_callable=AsyncMock) as pipeline,
             TestClient(whatsapp.create_app(settings, enabled=True, log_dir=self.logs)) as client,
         ):
             response = client.post("/whatsapp", content=payload, headers={"x-hub-signature-256": f"sha256={digest}"})

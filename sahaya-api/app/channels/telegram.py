@@ -18,7 +18,8 @@ from telethon.tl.types import DocumentAttributeAudio
 
 from app.channels.telegram_transport import CALL_RATE, TelegramCallTransport
 from app.channels.vision import VisionReply, respond_to_attachment, respond_to_form
-from app.services import chat, forms, office, voice, voice_reply
+from app.services import chat, forms, office
+from app.services.voice import pipeline, replies
 from app.services.vision.errors import VisionError
 from app.services.vision.workflow import MAX_IMAGE_BYTES
 from app.settings import TelegramSessionError, telegram_session
@@ -205,7 +206,7 @@ class Telegram:
             await self.client.send_message(transport.chat_id, _telegram_format(text), link_preview=False)
 
         try:
-            await voice.run_bot(
+            await pipeline.run_bot(
                 transport,
                 SimpleNamespace(handle_sigint=False, body={"telegram_chat_id": transport.chat_id, "send_chat": send_chat,
                                                            "send_file": self._file_sender(transport.chat_id)}),
@@ -251,7 +252,7 @@ class Telegram:
         await event.reply(prefix + _telegram_format(answer), link_preview=False)
         if voice:
             async with self.client.action(event.chat_id, "record-audio"):
-                note = await voice_reply.speak(answer)
+                note = await replies.speak(answer)
             if note:
                 ogg, seconds = note
                 file = io.BytesIO(ogg)
