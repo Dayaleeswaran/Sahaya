@@ -171,9 +171,16 @@ def format_details(ctx: CallContext) -> str:
         if s.get("documents"):
             lines.append("Documents:")
             lines += [f"• {d}" for d in s["documents"]]
-        if s.get("office"):
-            lines.append(f"Office: {s['office']}")
-        lines.append(f"Source: {s.get('source')}")
+        for label, key in (("Fees", "fees"), ("Where to apply", "where_to_apply"), ("Time", "processing_time")):
+            if s.get(key):
+                lines.append(f"{label}: {s[key]}")
+        for f in s.get("forms") or []:
+            lines.append(f"📄 Form: {f['name']} — {f['url']}")
+        lines.append(f"Source: {s.get('source_title') or 'official website'} — {s.get('source_url') or ''}".rstrip(" —"))
+        if s.get("status") == "approved":
+            lines.append("✅ Approved by Sahaya officer")
+        else:
+            lines.append("From the official website; not yet checked by an officer.")
         parts.append("\n".join(lines))
     return "\n\n".join(parts)
 
