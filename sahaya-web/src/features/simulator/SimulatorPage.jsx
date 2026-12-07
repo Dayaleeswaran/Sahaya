@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { getTabSession, sendChat } from './api.js'
 import CallPanel from './CallPanel.jsx'
 import ChatMessage from './ChatMessage.jsx'
+import DocumentsDialog from './DocumentsDialog.jsx'
 import SimulatorIcon from './SimulatorIcon.jsx'
 import useBrowserCall from './useBrowserCall.js'
 import './simulator.css'
@@ -38,11 +39,13 @@ export default function SimulatorPage({ callFirst }) {
   const [messages, setMessages] = useState(() => [newMessage(0, 'in', WELCOME)])
   const [draft, setDraft] = useState('')
   const [typing, setTyping] = useState(false)
+  const [documentsOpen, setDocumentsOpen] = useState(false)
   const nextId = useRef(1)
   const request = useRef(null)
   const chatRef = useRef(null)
   const draftRef = useRef(null)
   const startCallRef = useRef(null)
+  const documentsButtonRef = useRef(null)
 
   const call = useBrowserCall((result) => {
     const message = newMessage(nextId.current++, 'out', '', { call: result })
@@ -118,7 +121,11 @@ export default function SimulatorPage({ callFirst }) {
             {typing && <div className="typing" aria-label="Sahaya is typing"><span /><span /><span /></div>}
           </div>
 
-          <div className="demo" aria-label="Example questions">
+          <div className="demo" role="group" aria-label="Assistant shortcuts">
+            <button className="vision-open" type="button" ref={documentsButtonRef} aria-haspopup="dialog"
+              onClick={() => setDocumentsOpen(true)}>
+              <SimulatorIcon name="document" /> Documents
+            </button>
             {EXAMPLES.map(({ label, text, language }) => (
               <button type="button" key={label} lang={language} disabled={typing} onClick={() => send(text)}>{label}</button>
             ))}
@@ -142,6 +149,10 @@ export default function SimulatorPage({ callFirst }) {
         </div>
 
         {calling && <CallPanel call={call} logo={LOGO} />}
+        {documentsOpen && <DocumentsDialog onClose={() => {
+          setDocumentsOpen(false)
+          documentsButtonRef.current?.focus()
+        }} />}
       </section>
       <audio id="remote" ref={call.audioRef} autoPlay playsInline />
     </main>

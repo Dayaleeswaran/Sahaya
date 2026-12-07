@@ -1,0 +1,127 @@
+.simulator .demo .vision-open {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border-color: #35624a;
+  color: #91e8b5;
+}
+
+.simulator .vision-open svg { width: 17px; height: 17px; fill: currentColor; }
+.simulator .vision-dialog {
+  color-scheme: dark;
+  width: min(440px, calc(100vw - 24px));
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 20px;
+  background: var(--app);
+  color: var(--ink);
+  border: 1px solid #364750;
+  border-radius: 20px;
+  box-shadow: 0 18px 58px #0009;
+  overscroll-behavior: contain;
+  line-height: 1.45;
+}
+
+.simulator .vision-dialog::backdrop { background: #040a0ed9; }
+.simulator .vision-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.simulator .vision-heading h2,
+.simulator .vision-result h3 { margin: 0; font-size: 21px; line-height: 1.2; }
+.simulator .vision-dialog p { margin: 0; }
+.simulator .vision-close,
+.simulator .vision-secondary,
+.simulator .vision-submit,
+.simulator .vision-download {
+  min-height: 44px;
+  padding: 8px 13px;
+  border: 1px solid #465860;
+  border-radius: 10px;
+  font: inherit;
+  cursor: pointer;
+}
+.simulator .vision-close,
+.simulator .vision-secondary {
+  background: var(--panel);
+  color: var(--ink);
+}
+.simulator .vision-submit,
+.simulator .vision-download {
+  background: var(--green);
+  border-color: var(--green);
+  color: var(--app);
+  font-weight: 700;
+  text-align: center;
+}
+.simulator .vision-download { display: inline-flex; align-items: center; text-decoration: none; }
+.simulator .vision-form { display: grid; gap: 12px; padding: 0; }
+.simulator .vision-form fieldset {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+.simulator .vision-form label { font-size: 14px; font-weight: 650; }
+.simulator .vision-form fieldset > label:not(:first-child) { margin-top: 7px; }
+.simulator .vision-dialog :is(select, input) {
+  min-width: 0;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  color: var(--ink);
+  background: var(--panel);
+  border: 1px solid #465860;
+  border-radius: 9px;
+  font: inherit;
+}
+.simulator .vision-dialog :is(select, input):focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+.simulator .vision-dialog input[type='file']::file-selector-button {
+  margin-right: 8px;
+  padding: 5px 7px;
+  color: var(--ink);
+  background: #33454f;
+  border: 0;
+  border-radius: 5px;
+  font: inherit;
+  cursor: pointer;
+}
+.simulator .vision-subtle { color: #a9bac3; font-size: 13px; }
+.simulator .vision-error { color: #ff9aa7; }
+.simulator .vision-load-error,
+.simulator .vision-result { display: grid; gap: 10px; justify-items: start; }
+.simulator .vision-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr)); gap: 10px; }
+.simulator .vision-field { display: grid; align-content: start; gap: 5px; overflow-wrap: anywhere; }
+.simulator .vision-files { padding: 0; margin: 0; list-style: none; }
+.simulator .vision-files li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 0;
+  overflow-wrap: anywhere;
+}
+.simulator .vision-result {
+  margin-top: 18px;
+  padding: 14px;
+  background: var(--panel);
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+.simulator .vision-result :is(dl, blockquote, ul, h4) { margin: 0; }
+.simulator .vision-result dt { color: #a9bac3; font-weight: 650; }
+.simulator .vision-result dd { margin: 0 0 8px; white-space: pre-line; }
+.simulator .vision-result blockquote { border-inline-start: 2px solid var(--green); padding-inline-start: 10px; color: #bbccd4; }
+.simulator .vision-result ul { padding-inline-start: 20px; }
+.simulator .vision-result li small { display: block; color: #a9bac3; }
+.simulator .vision-result-group h4 { font-size: 14px; }
+.simulator .vision-status-present { color: #91e8b5; }
+.simulator .vision-status-retake { color: #ffd184; }
+.simulator .vision-status-missing { color: #ff9aa7; }
