@@ -6,16 +6,12 @@ from dotenv import load_dotenv
 
 API_DIR = Path(__file__).resolve().parents[1]
 WORKSPACE = API_DIR.parent
-LEGACY_DIR = WORKSPACE / "sahaya-voice"
 
-env_path = API_DIR / ".env"
-load_dotenv(env_path if env_path.is_file() else LEGACY_DIR / ".env")
+load_dotenv(API_DIR / ".env")
 
 
 def telegram_session_path() -> Path:
-    session = API_DIR / "sahaya.session"
-    legacy = LEGACY_DIR / session.name
-    return legacy if not session.exists() and legacy.is_file() else session
+    return API_DIR / "sahaya.session"
 
 
 @dataclass(frozen=True)

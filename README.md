@@ -217,7 +217,7 @@ Sahaya/
     └── logs/                   Local rotating logs, created at startup
 ```
 
-**Start FastAPI** in PowerShell from the repository root. For a fresh checkout, copy `.env.example` to `.env` and fill in your Gemini settings before starting. Existing checkouts can continue to use their local `sahaya-voice/.env`.
+**Start FastAPI** in PowerShell from the repository root. For a fresh checkout, copy `sahaya-api/.env.example` to `sahaya-api/.env` and fill in your Gemini settings before starting.
 
 ```powershell
 cd sahaya-api

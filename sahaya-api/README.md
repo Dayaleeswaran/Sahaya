@@ -12,7 +12,7 @@ python -m venv .venv
 Copy-Item .env.example .env
 ```
 
-Copy the example only when you need a new configuration. The API also looks for an existing `../sahaya-voice/.env` when there is no `.env` here.
+Copy the example only when you need a new configuration. The API loads `sahaya-api/.env`.
 
 For Vertex AI, set `USE_VERTEX=true`, `GOOGLE_CLOUD_PROJECT`, and `GOOGLE_CLOUD_LOCATION`. Run `gcloud auth application-default login` with a Google account that can invoke models in that project. For Gemini API-key authentication, set `USE_VERTEX=false` and `GOOGLE_API_KEY`.
 
@@ -42,7 +42,7 @@ Use a dedicated Telegram account and set `TG_API_ID`, `TG_API_HASH`, and `TG_PHO
 .\.venv\Scripts\python.exe -m app.channels.telegram_login
 ```
 
-Telegram handles text, voice notes, locations, calls, and callbacks in the API process. Run one API worker per Telegram account. Keep the Telegram session files private and restart FastAPI after changing channel configuration.
+Telegram handles text, voice notes, locations, calls, and callbacks in the API process. Run one API worker per Telegram account. The login saves `sahaya-api/sahaya.session`. Keep the session private and restart FastAPI after changing channel configuration.
 
 `TG_MAX_CALLS` sets the simultaneous call limit, with three lines by default. Each call has its own Gemini Live session. Telegram also answers messages received while offline if they are less than one hour old.
 
@@ -52,7 +52,7 @@ Telegram handles text, voice notes, locations, calls, and callbacks in the API p
 - **Telegram and WhatsApp** — Attach a photo with `/explain en` or `/check nic_lost en` as its caption. Use `si` for Sinhala, `ta` for Tamil, and `en` for English. Checks use one photo per message. Send `/vision` to see the approved service IDs and supported form fields.
 - **Messaging PDF** — Send `/prefill nic_lost` followed by one `key=value` per line, such as `name_en_given=Sample`. Sahaya sends the result back as a PDF attachment.
 
-For filled official PDFs, put the matching DRP Form B PDF at `data/vision/forms/drp-form-b.pdf` under `sahaya-api`. Service-specific templates can use `nic_first_time.pdf`, `nic_lost.pdf`, or `nic_damaged.pdf`. Add Noto Sinhala and Tamil `.ttf` fonts under `data/vision/fonts` for those scripts. `SAHAYA_VISION_DATA_DIR` can point at an alternate asset directory. When a template is unavailable, Sahaya returns a labelled review sheet.
+For filled official PDFs, put the matching DRP Form B PDF at `data/vision/forms/drp-form-b.pdf` under `sahaya-api`. Service-specific templates can use `nic_first_time.pdf`, `nic_lost.pdf`, or `nic_damaged.pdf`. Add Noto Sinhala and Tamil `.ttf` fonts under `data/vision/fonts` for those scripts. `SAHAYA_VISION_DATA_DIR` can point at an alternate asset directory. When a template is unavailable, Sahaya returns a labelled review sheet. See the [vision asset layout](data/vision/README.md).
 
 Uploads are processed in memory. Gemini receives the normalized image for analysis, and results mask full NIC numbers. Run local checks with synthetic photos. `VISION_MODEL` and `VISION_LOCATION` override the model and region for document analysis.
 

@@ -11,11 +11,9 @@ from pathlib import Path
 import pymupdf as fitz
 from loguru import logger
 
-from app.settings import API_DIR, WORKSPACE
+from app.settings import API_DIR
 
 from .errors import VisionError
-
-_LEGACY_DATA = WORKSPACE / "sahaya-vision" / "data"
 
 # (page_index, (x0, y0, x1, y1)) in PDF points for DRP Form "B" (DRP 1,7,8)
 _DRP_FORM_B_COORDS: dict[str, tuple[int, tuple[float, float, float, float]]] = {
@@ -83,11 +81,7 @@ FORM_FIELDS.update({
 
 
 def _asset_dir(name: str) -> Path:
-    configured = os.getenv("SAHAYA_VISION_DATA_DIR")
-    if configured:
-        return API_DIR / configured / name
-    new_path = API_DIR / "data" / "vision" / name
-    return new_path if new_path.is_dir() else _LEGACY_DATA / name
+    return API_DIR / (os.getenv("SAHAYA_VISION_DATA_DIR") or "data/vision") / name
 
 
 def template_path(service_id: str) -> Path | None:
