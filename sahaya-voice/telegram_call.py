@@ -364,12 +364,26 @@ async def _answer(event, text: str, prefix: str = "", voice: bool = False):
 
 
 MISSED_MSG_MAX_AGE = 60 * 60  # on start-up, answer messages that arrived while Sahaya was offline, if this recent
+MESSAGE_ERROR_REPLY = ("Sorry, something went wrong on my side. Please send your message again in a minute, "
+                       "or call me 📞.")
 
 
 async def on_message(event):
-    if time.time() - event.message.date.timestamp() > MISSED_MSG_MAX_AGE:
-        return  # sent long ago, while Sahaya was offline
-    await _handle_message(event)
+    age = time.time() - event.message.date.timestamp()
+    who = f"…{str(event.sender_id)[-4:]}"
+    if age > MISSED_MSG_MAX_AGE:
+        logger.info(f"Skipping an old message from {who} ({age / 3600:.1f} h old, sent while Sahaya was offline)")
+        return
+    logger.info(f"Message from {who}" + (f" (sent {age / 60:.0f} min ago, while Sahaya was offline)" if age > 120 else ""))
+    try:
+        await _handle_message(event)
+    except Exception as e:
+        # Never leave the user with silence: say something went wrong, and log why.
+        logger.exception(f"Could not answer the message from {who}: {type(e).__name__}: {e}")
+        try:
+            await event.reply(MESSAGE_ERROR_REPLY)
+        except Exception:
+            pass
 
 
 async def _handle_message(event):
