@@ -21,13 +21,18 @@ from pipecat.pipeline.pipeline import Pipeline
 from pipecat.pipeline.runner import PipelineRunner
 from pipecat.pipeline.task import PipelineParams, PipelineTask
 from pipecat.processors.aggregators.llm_context import LLMContext
-from pipecat.processors.aggregators.llm_response_universal import LLMContextAggregatorPair
+from pipecat.processors.aggregators.llm_response_universal import (
+    LLMContextAggregatorPair,
+    LLMUserAggregatorParams,
+)
 from pipecat.runner.types import RunnerArguments
 from pipecat.runner.utils import create_transport
 from pipecat.services.google.gemini_live.llm import GeminiLiveLLMService
 from pipecat.services.google.gemini_live.vertex.llm import GeminiLiveVertexLLMService
 from pipecat.services.google.utils import _vertex_credentials
 from pipecat.transports.base_transport import BaseTransport, TransportParams
+from pipecat.turns.user_stop import SpeechTimeoutUserTurnStopStrategy
+from pipecat.turns.user_turn_strategies import UserTurnStrategies
 from pipecat.transports.websocket.fastapi import FastAPIWebsocketParams
 
 from prompt import GREETING_TRIGGER, SYSTEM_INSTRUCTION
@@ -126,7 +131,14 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
     llm = make_llm(tools)  # tools on the service, not the context: no reconnect before the greeting
 
     context = LLMContext(messages=[{"role": "user", "content": GREETING_TRIGGER}])
-    aggregators = LLMContextAggregatorPair(context)
+    # Gemini Live detects the end of the caller's turn itself. Pipecat's default local "Smart Turn" model would be
+    # loaded again for every call (~3 s before the greeting), so a plain pause-based end of turn is used instead.
+    aggregators = LLMContextAggregatorPair(
+        context,
+        user_params=LLMUserAggregatorParams(
+            user_turn_strategies=UserTurnStrategies(stop=[SpeechTimeoutUserTurnStopStrategy()])
+        ),
+    )
     quiet = QuietMode()  # "stop talking" -> silent until the caller says "Sahaya"
 
     pipeline = Pipeline(
