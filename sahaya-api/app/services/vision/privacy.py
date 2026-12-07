@@ -9,7 +9,12 @@ import re
 from pathlib import Path
 
 from google.genai import types
-from PIL import Image
+from PIL import Image, ImageOps, UnidentifiedImageError
+
+from .errors import VisionError
+
+MAX_IMAGE_BYTES = 5 * 1024 * 1024
+MAX_IMAGE_PIXELS = 24_000_000
 
 # Old format: 9 digits + V/X (e.g. 951234567V)
 # New format: 12 digits (e.g. 199512304567)
@@ -81,13 +86,19 @@ def image_to_part(image: bytes | str | Path, max_side: int = 1600) -> types.Part
     else:
         raise TypeError(f"Unsupported image type: {type(image).__name__}")
 
-    with Image.open(io.BytesIO(raw)) as img:
-        img = img.convert("RGB")
-        if max(img.size) > max_side:
+    if not raw or len(raw) > MAX_IMAGE_BYTES:
+        raise VisionError("Choose a non-empty image of 5 MB or less.", 413)
+    try:
+        with Image.open(io.BytesIO(raw), formats=("JPEG", "PNG", "WEBP")) as source:
+            if source.width * source.height > MAX_IMAGE_PIXELS:
+                raise VisionError("This image is too large. Please resize it and try again.", 413)
+            img = ImageOps.exif_transpose(source).convert("RGB")
             img.thumbnail((max_side, max_side))
-        buf = io.BytesIO()
-        img.save(buf, format="JPEG", quality=88)
-        return types.Part.from_bytes(data=buf.getvalue(), mime_type="image/jpeg")
+            buf = io.BytesIO()
+            img.save(buf, format="JPEG", quality=88)
+            return types.Part.from_bytes(data=buf.getvalue(), mime_type="image/jpeg")
+    except (UnidentifiedImageError, Image.DecompressionBombError, OSError, ValueError):
+        raise VisionError("Use a readable JPEG, PNG, or WebP image.", 415) from None
 
 
 if __name__ == "__main__":

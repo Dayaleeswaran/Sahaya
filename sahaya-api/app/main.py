@@ -10,7 +10,7 @@ from app.logging_config import service_logging
 from app.settings import Settings
 from app.channels.web import WebCalls, chromium_dtls_compatibility
 from app.channels.whatsapp import WhatsApp
-from app.routes import web, whatsapp
+from app.routes import vision, web, whatsapp
 from app.services import voice
 from app.tasks import BackgroundTasks
 
@@ -92,6 +92,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         }
 
     app.include_router(web.router)
+    app.include_router(vision.router)
     app.include_router(whatsapp.router)
 
     index = settings.web_dist / "index.html"

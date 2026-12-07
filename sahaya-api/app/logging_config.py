@@ -8,7 +8,7 @@ from pathlib import Path
 
 from loguru import logger
 
-CHANNELS = ("web", "voice", "telegram", "whatsapp")
+CHANNELS = ("web", "voice", "vision", "telegram", "whatsapp")
 LOG_FORMAT = "{time:YYYY-MM-DD HH:mm:ss.SSS Z} | {level:<8} | {name}:{line} | {message}"
 
 

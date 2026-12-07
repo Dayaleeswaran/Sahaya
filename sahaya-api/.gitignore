@@ -6,3 +6,5 @@ __pycache__/
 logs/
 data/kb/index.json
 data/kb/forms_cache/
+data/vision/forms/
+data/vision/fonts/
