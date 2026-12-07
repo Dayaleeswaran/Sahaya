@@ -267,7 +267,10 @@ async def reply(user_id: str, text: str, extra_tools: list | None = None) -> str
     """Answer one text message, keeping a short per-user history.
     extra_tools: channel-specific Python functions the model may call (e.g. Telegram's call_me_back)."""
     history = _history[user_id]
-    contents = list(history) + [types.Content(role="user", parts=[types.Part(text=text)])]
+    # Tell the model which language THIS message is in, so it doesn't carry on in the style of older messages.
+    target = _target_style(text)
+    hint = f"\n\n[Reply language: {target} — {_TARGET_NOTES[target]}]"
+    contents = list(history) + [types.Content(role="user", parts=[types.Part(text=text + hint)])]
 
     try:
         response = await _get_client().aio.models.generate_content(
