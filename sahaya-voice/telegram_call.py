@@ -264,7 +264,8 @@ async def _run_call(transport: TelegramCallTransport):
     try:
         await bot.run_bot(
             transport,
-            SimpleNamespace(handle_sigint=False, body={"telegram_chat_id": transport.chat_id, "send_chat": send_chat}),
+            SimpleNamespace(handle_sigint=False, body={"telegram_chat_id": transport.chat_id, "send_chat": send_chat,
+                                                       "send_file": _file_sender(transport.chat_id)}),
         )
     except Exception as e:
         logger.error(f"Voice pipeline ended with an error: {type(e).__name__}: {e}")
