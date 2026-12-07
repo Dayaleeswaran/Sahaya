@@ -87,7 +87,17 @@ More on Telegram:
   with a generic app name — never stored or logged.
 - **📞 "Call me back"**: the chat agent has a `call_me_back` tool on Telegram only. Sahaya calls the user (rings for
   30 s); at most one call-back per user per 10 minutes and never during another call. Outgoing calls from an automated
-  account carry a higher risk of Telegram limits — use only when the user asks.
+  account carry a higher risk of Telegram limits — use only when the user asks. If the user's Telegram privacy
+  settings block calls, Sahaya explains how to allow them (Settings → Privacy and Security → Calls → Everybody, or
+  add Sahaya to contacts); a call that never rang doesn't start the 10-minute wait.
+
+### Chat language
+- A message that is only a greeting ("hi", "ayubowan", "vanakkam", "ආයුබෝවන්", "வணக்கம்") gets a fixed English
+  welcome that says the user can write in English, Sinhala or Tamil.
+- After that every reply follows the user's **latest** message — English, Singlish, Tanglish, Sinhala or Tamil —
+  not earlier ones (`chat._target_style`).
+- Rewrites and translations keep links exact and must keep every number (fees, phone numbers, dates); otherwise the
+  original wording is sent.
 
 ### Quiet mode and responsible behaviour
 - The caller's words come from Gemini Live's transcription. `QuietListener` (before the LLM) switches quiet mode on/off;
