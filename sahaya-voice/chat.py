@@ -126,7 +126,7 @@ TRANSLATE_PROMPT = """\
 You are translating a WhatsApp/Telegram message for a Sri Lankan citizen into {language}.
 Translate every sentence and label (steps, document names, "Documents:", "Office:", "Source:", the note about
 calling to confirm). Keep exactly as they are: office names, place names, "NIC", phone numbers, opening hours,
-links, emoji, source names like "Google Maps" or "ds.gov.lk", and the *bold* / numbered / • list formatting.
+link markers like [[L1]], emoji, source names like "Google Maps" or "ds.gov.lk", and the *bold* / numbered / • list formatting.
 Do not add or remove any facts. Reply with the translated message only — no quotes, no explanations.
 
 Message to translate:
@@ -157,18 +157,20 @@ async def translate(text: str, lang: str) -> str | None:
     language = {"si": "Sinhala (Sinhala script)", "ta": "Tamil (Tamil script)"}.get(lang)
     if not language:
         return text
+    masked, links = _mask_links(text)
     for attempt in range(2):
         try:
             response = await _get_client().aio.models.generate_content(
                 # gemini-3.5-flash: clean Sinhala/Tamil in ~10 s; flash-lite was faster but mixed in other scripts.
                 model=os.getenv("TRANSLATE_MODEL", "gemini-3.5-flash"),
-                contents=TRANSLATE_PROMPT.format(language=language, text=text),
+                contents=TRANSLATE_PROMPT.format(language=language, text=masked),
                 config=types.GenerateContentConfig(temperature=0),
             )
             out = (response.text or "").strip().removeprefix("<<<").removesuffix(">>>").strip()
+            out = _unmask_links(out, links) if out else None
             if out and _clean_script(out, lang):
                 return out
-            logger.warning(f"Translation attempt {attempt + 1} had letters from other scripts; retrying")
+            logger.warning(f"Translation attempt {attempt + 1} had letters from other scripts or changed a link; retrying")
         except Exception as e:
             logger.warning(f"Translation attempt {attempt + 1} failed: {e}")
     return None
