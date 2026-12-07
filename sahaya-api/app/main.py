@@ -8,6 +8,7 @@ from loguru import logger
 
 from app.logging_config import service_logging
 from app.settings import Settings
+from app.channels.web import WebCalls, chromium_dtls_compatibility
 from app.channels.whatsapp import WhatsApp
 from app.routes import web, whatsapp
 
@@ -64,6 +65,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def lifespan(app: FastAPI):
         with service_logging(settings.log_dir):
             async with AsyncExitStack() as stack:
+                await stack.enter_async_context(chromium_dtls_compatibility())
+                app.state.web_calls = WebCalls()
+                stack.push_async_callback(app.state.web_calls.close)
                 app.state.whatsapp = await stack.enter_async_context(WhatsApp.open(settings.whatsapp))
                 app.state.telegram = await stack.enter_async_context(telegram_connection(settings.telegram_enabled))
                 log.info("Sahaya API is ready")
