@@ -3,8 +3,11 @@
 Run:  python bot.py      then open http://localhost:7860 and click Connect.
 """
 
+import asyncio
+import datetime
 import os
 import sys
+import threading
 
 # Windows consoles default to cp1252; Sinhala/Tamil text and Pipecat's banner need UTF-8.
 for _stream in (sys.stdout, sys.stderr):
@@ -23,6 +26,7 @@ from pipecat.runner.types import RunnerArguments
 from pipecat.runner.utils import create_transport
 from pipecat.services.google.gemini_live.llm import GeminiLiveLLMService
 from pipecat.services.google.gemini_live.vertex.llm import GeminiLiveVertexLLMService
+from pipecat.services.google.utils import _vertex_credentials
 from pipecat.transports.base_transport import BaseTransport, TransportParams
 from pipecat.transports.websocket.fastapi import FastAPIWebsocketParams
 
@@ -31,6 +35,44 @@ from quiet import QuietMode
 from tools import TOOLS, CallContext, make_tools
 
 load_dotenv(override=True)
+
+
+# ---- Fast call start ------------------------------------------------------------------------------------------------
+# Pipecat fetches a fresh Google access token for EVERY call (~3 s, and it blocks the event loop, so other calls stall
+# too). The token lasts an hour, so keep one and reuse it; refresh only when it is close to expiring.
+_creds = None
+_creds_lock = threading.Lock()
+
+
+def _cached_vertex_credentials(credentials=None, credentials_path=None):
+    global _creds
+    with _creds_lock:
+        fresh_enough = (_creds is not None and _creds.valid and _creds.expiry is not None
+                        and _creds.expiry - datetime.datetime.now(datetime.UTC).replace(tzinfo=None)
+                        > datetime.timedelta(minutes=10))
+        if not fresh_enough:
+            _creds = _vertex_credentials(credentials, credentials_path)
+        return _creds
+
+
+GeminiLiveVertexLLMService._get_credentials = staticmethod(_cached_vertex_credentials)
+
+
+def warm_up():
+    """Get the Google token before the first call (call once at startup, e.g. in a thread)."""
+    if os.getenv("USE_VERTEX", "true").lower() == "true":
+        try:
+            _cached_vertex_credentials()
+            logger.info("Vertex AI token ready")
+        except Exception as e:
+            logger.warning(f"Could not get the Vertex AI token in advance: {e}")
+
+
+async def keep_warm(every_secs: int = 20 * 60):
+    """Keep the token fresh in the background so no call has to wait for it."""
+    while True:
+        await asyncio.to_thread(warm_up)
+        await asyncio.sleep(every_secs)
 
 
 def make_llm():
@@ -125,4 +167,5 @@ async def bot(runner_args: RunnerArguments):
 if __name__ == "__main__":
     from pipecat.runner.run import main
 
+    threading.Thread(target=warm_up, daemon=True).start()  # token ready before the first web call
     main()

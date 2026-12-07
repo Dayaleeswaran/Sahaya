@@ -384,6 +384,7 @@ async def main():
     calls.on_update(filters.chat_update(ChatUpdate.Status.LEFT_CALL))(on_call_ended)
     client.add_event_handler(on_message, events.NewMessage(incoming=True, func=lambda e: e.is_private))
 
+    _spawn(bot.keep_warm())  # Google token ready before anyone calls, so the greeting starts faster
     await calls.start()  # starts Telethon too, using sahaya.session
     me = await client.get_me()
     logger.info(f"Sahaya is online on Telegram as {me.first_name} — waiting for calls and messages")
