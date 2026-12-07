@@ -64,7 +64,8 @@ class _TelegramInput(BaseInputTransport):
         await super().start(frame)
         await self.set_transport_ready(frame)
         self._started = True
-        await self._transport.call_connected()
+        # The greeting starts from call_connected(), which _connect() fires once the call is actually answered. The
+        # pipeline itself (and its Gemini connection) is started earlier, while the call is still being set up.
 
     async def feed(self, pcm: bytes):
         """Caller audio (PCM16 mono, CALL_RATE) from the Telegram call."""
@@ -138,6 +139,11 @@ class TelegramCallTransport(BaseTransport):
             self._connected = False
             await self._call_event_handler("on_client_disconnected", self.chat_id)
 
+    async def abort(self):
+        """The call never connected (declined, not answered, blocked): stop the pipeline started for it."""
+        self._connected = False
+        await self._call_event_handler("on_client_disconnected", self.chat_id)
+
     async def feed(self, pcm: bytes):
         await self._input.feed(pcm)
 
@@ -163,10 +169,11 @@ _tasks: set[asyncio.Task] = set()
 MAX_CALLS = max(1, int(os.getenv("TG_MAX_CALLS", "3")))
 
 
-def _spawn(coro):
+def _spawn(coro) -> asyncio.Task:
     task = asyncio.create_task(coro)
     _tasks.add(task)
     task.add_done_callback(_tasks.discard)
+    return task
 
 
 async def _connect(chat_id: int, outgoing: bool = False) -> Exception | None:
@@ -176,20 +183,27 @@ async def _connect(chat_id: int, outgoing: bool = False) -> Exception | None:
     active[chat_id] = transport
     params = AudioParameters(CALL_RATE, 1)
     config = CallConfig(timeout=CALLBACK_RING_SECS) if outgoing else None
+    # Start the voice pipeline first: connecting to Gemini takes ~2.5 s, so do it while the call is being answered
+    # (or, for a call-back, while the phone rings) instead of after. The greeting waits for call_connected() below.
+    pipeline = _spawn(_run_call(transport))
     try:
         # Incoming: answers the call. Outgoing: rings the user and waits until they pick up (or the timeout).
         await calls.play(chat_id, MediaStream(ExternalMedia.AUDIO, params), config=config)  # our audio = Sahaya's voice
         await calls.record(chat_id, RecordStream(audio=True, audio_parameters=params))     # receive the caller's audio
     except Exception as e:
         logger.error(f"Could not {'place' if outgoing else 'answer'} the call: {type(e).__name__}: {e}")
-        active.pop(chat_id, None)
-        try:
-            await calls.leave_call(chat_id)
-        except Exception:
-            pass
+        _spawn(_stop_pipeline(transport, pipeline))  # its clean-up frees the line and leaves the call
         return e
-    _spawn(_run_call(transport))
+    await transport.call_connected()  # caller is on the line: Sahaya greets them
     return None
+
+
+async def _stop_pipeline(transport: TelegramCallTransport, pipeline: asyncio.Task):
+    try:
+        await transport.abort()
+        await asyncio.wait_for(asyncio.shield(pipeline), 10)
+    except Exception:
+        pipeline.cancel()
 
 
 def _lines_full() -> bool:
@@ -297,11 +311,14 @@ async def _run_call(transport: TelegramCallTransport):
     except Exception as e:
         logger.error(f"Voice pipeline ended with an error: {type(e).__name__}: {e}")
     finally:
-        active.pop(transport.chat_id, None)
-        try:
-            await calls.leave_call(transport.chat_id)
-        except Exception:
-            pass
+        mine = active.get(transport.chat_id) is transport  # False if the same person has a newer call now
+        if mine:
+            active.pop(transport.chat_id, None)
+        if mine or transport.chat_id not in active:
+            try:
+                await calls.leave_call(transport.chat_id)
+            except Exception:
+                pass
         logger.info("Telegram call finished")
 
 
