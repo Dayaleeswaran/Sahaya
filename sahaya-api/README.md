@@ -14,7 +14,17 @@ python -m pip install -r requirements.txt
 
 On macOS or Linux, activate it with `source .venv/bin/activate`. If PowerShell blocks activation, replace `python` in the commands below with `.\.venv\Scripts\python.exe`.
 
-After [configuring the environment](#configure-the-api-environment), start each service you want in its own terminal from `sahaya-api`, with the virtual environment active. The API defaults to enabled. The other three services are opt-in.
+After [configuring the environment](#configure-the-api-environment), run this from `sahaya-api` to start every service enabled in `.env`.
+
+```powershell
+python -m app
+```
+
+The launcher starts a separate process on each service's port. Press **Ctrl+C** in the launcher's terminal to stop the processes it started. For frontend development, run Vite separately using the [web setup guide](../sahaya-web/README.md#start-in-development).
+
+### Start a service by itself
+
+Run the command for the service you want. The API defaults to enabled. The other three services are opt-in.
 
 | Service | Enable setting | Command | Health |
 | --- | --- | --- | --- |
