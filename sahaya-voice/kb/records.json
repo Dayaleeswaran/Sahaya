@@ -147,5 +147,155 @@
     "verified_on": "2026-12-07",
     "verified_by": "Sahaya officer",
     "status": "approved"
+  },
+  {
+    "id": "birth_certificate_copy",
+    "service": "Get a certified copy of a birth certificate",
+    "applies_when": "You need a copy of an existing birth certificate (for school, a job, a passport, an NIC, travel, etc.), or a translation of it.",
+    "keywords": [
+      "birth",
+      "birth certificate",
+      "copy",
+      "certified copy",
+      "translation",
+      "උප්පැන්න",
+      "பிறப்பு",
+      "பிறப்புச் சான்றிதழ்"
+    ],
+    "steps": [
+      "Online: apply through the eBMD system at https://online.ebmd.rgd.gov.lk (certificates registered from 01.01.1960 to 31.12.2020).",
+      "In person: get the application form from the Registrar Division of a Divisional Secretariat (or download it from the RGD website) and fill it in.",
+      "Pay the fee at the Divisional Secretariat, or into the Registrar General's Bank of Ceylon account (Battaramulla branch, Account No. 7039827). ATM and online payments are not accepted for this.",
+      "Hand in the form (with the bank slip if you paid at the bank) at the Divisional Secretariat. By post: also include a stamped, self-addressed envelope.",
+      "For a translation (Sinhala, Tamil or English): use the translation form, with the original certificate or a certified copy, at an RGD office with translators (weekdays 9.00 am to 2.30 pm)."
+    ],
+    "documents": [
+      "Completed application form for a birth certificate",
+      "Payment receipt or bank slip",
+      "A stamped, self-addressed envelope if applying by post",
+      "For a translation: the translation form and the original certificate or a certified copy"
+    ],
+    "fees": "Rs. 120 per copy if you know the birth certificate number and registration date; Rs. 250 per copy if a records search (up to 2 years) is needed; Rs. 120 for each additional copy. Translated copy: Rs. 600 each.",
+    "where_to_apply": "The Divisional Secretariat for the place of birth; certificates already in the eBMD database can be obtained at any Divisional Secretariat, or at the 'Seva Piyasa' at Suhurupaya, Battaramulla. Online: https://online.ebmd.rgd.gov.lk",
+    "processing_time": "Not stated on the RGD page for certified copies. Translated copies: 3 working days.",
+    "office": "Divisional Secretariat (Registrar General's Department)",
+    "forms": [
+      {
+        "name": "Application for a copy of a birth certificate / search of registers",
+        "number": null,
+        "url": "https://rgd.gov.lk/web/images/pdf/birth/Application_for_birth_certificate_or_search_registeres_2017-04-25.pdf"
+      },
+      {
+        "name": "Application for a translation of a birth, marriage or death certificate",
+        "number": null,
+        "url": "https://rgd.gov.lk/web/images/pdf/bmd-translation.pdf"
+      }
+    ],
+    "source_title": "Registrar General's Department — Obtaining Copies of Birth Certificates",
+    "source_url": "https://rgd.gov.lk/web/index.php/en/services/civil-registration/birth/obtain-certified-copies-translations",
+    "drafted_on": "2026-12-07",
+    "verified_on": "2026-12-07",
+    "verified_by": "Sahaya officer",
+    "status": "approved"
+  },
+  {
+    "id": "marriage_certificate_copy",
+    "service": "Get a certified copy of a marriage certificate",
+    "applies_when": "You need a copy of an existing marriage certificate (for a passport, a name change, a visa, etc.), or a translation of it.",
+    "keywords": [
+      "marriage",
+      "marriage certificate",
+      "copy",
+      "certified copy",
+      "translation",
+      "විවාහ",
+      "திருமண",
+      "திருமணச் சான்றிதழ்"
+    ],
+    "steps": [
+      "Online: apply through the eBMD system at https://online.ebmd.rgd.gov.lk (marriages registered from 01.01.1960 to 31.12.2023).",
+      "In person: get the application form from the District Registrar Division (or download it from the RGD website) and fill it in.",
+      "Pay the fee at the Divisional Secretariat, or into the Registrar General's Bank of Ceylon account (Battaramulla branch, Account No. 7039827). ATM and online payments are not accepted for this.",
+      "Hand in the form (with the bank slip if you paid at the bank) at the Divisional Secretariat. By post: also include a stamped, self-addressed envelope.",
+      "For a translation (Sinhala, Tamil or English): use the translation form, with the original certificate or a certified copy, at an RGD office with translators (weekdays 9.00 am to 2.30 pm)."
+    ],
+    "documents": [
+      "Completed application form for a marriage certificate",
+      "Payment receipt or bank slip",
+      "A stamped, self-addressed envelope if applying by post",
+      "For a translation: the translation form and the original certificate or a certified copy"
+    ],
+    "fees": "Rs. 120 per copy if you know the certificate number, registration division and date; Rs. 250 per copy if a records search (up to 2 years) is needed; Rs. 120 for each additional copy. Translated copy: Rs. 600 each.",
+    "where_to_apply": "The Divisional Secretariat for the place where the marriage took place; certificates already in the database can be obtained at any nearby Divisional Secretariat. Online: https://online.ebmd.rgd.gov.lk",
+    "processing_time": "Not stated on the RGD page for certified copies. Translated copies: 3 working days (no one-day service).",
+    "office": "Divisional Secretariat (Registrar General's Department)",
+    "forms": [
+      {
+        "name": "Application for a copy of a marriage certificate",
+        "number": null,
+        "url": "https://rgd.gov.lk/web/images/pdf/marriage/b121.pdf"
+      },
+      {
+        "name": "Application for a translation of a birth, marriage or death certificate",
+        "number": null,
+        "url": "https://rgd.gov.lk/web/images/pdf/bmd-translation.pdf"
+      }
+    ],
+    "source_title": "Registrar General's Department — Obtaining Copies of Marriage Certificates",
+    "source_url": "https://rgd.gov.lk/web/index.php/en/services/civil-registration/marriage/obtain-certified-copies-translations",
+    "drafted_on": "2026-12-07",
+    "verified_on": "2026-12-07",
+    "verified_by": "Sahaya officer",
+    "status": "approved"
+  },
+  {
+    "id": "death_certificate_copy",
+    "service": "Get a certified copy of a death certificate",
+    "applies_when": "You need a copy of an existing death certificate (for inheritance, pensions, banks, insurance, etc.), or a translation of it.",
+    "keywords": [
+      "death",
+      "death certificate",
+      "copy",
+      "certified copy",
+      "translation",
+      "මරණ",
+      "இறப்பு",
+      "மரணச் சான்றிதழ்"
+    ],
+    "steps": [
+      "Online: apply through the eBMD system at https://online.ebmd.rgd.gov.lk (deaths registered from 01.01.1960 to 31.12.2020).",
+      "In person: get the application form (or download it from the RGD website) and fill it in.",
+      "Pay the fee at the Divisional Secretariat, or into the Registrar General's Bank of Ceylon account (Battaramulla branch, Account No. 7039827). ATM and online payments are not accepted for this.",
+      "Hand in the form (with the bank slip if you paid at the bank) at the Divisional Secretariat. By post: also include a stamped envelope with your address.",
+      "For a translation (Sinhala, Tamil or English): use the translation form, with the original certificate or a certified copy, at an RGD office with translators (weekdays 9.00 am to 2.30 pm)."
+    ],
+    "documents": [
+      "Completed application form for a death certificate",
+      "Payment receipt or bank slip",
+      "A stamped envelope with your address if applying by post",
+      "For a translation: the translation form and the original certificate or a certified copy"
+    ],
+    "fees": "Rs. 120 per copy if you know the death certificate number and registration date; Rs. 250 per copy if a records search (up to 2 years) is needed. Translated copy: Rs. 600 each.",
+    "where_to_apply": "The Divisional Secretariat for the place where the death occurred; certificates already in the database can be obtained at any nearby Divisional Secretariat. Online: https://online.ebmd.rgd.gov.lk",
+    "processing_time": "Not stated on the RGD page for certified copies. Translated copies: 3 working days (no one-day service).",
+    "office": "Divisional Secretariat (Registrar General's Department)",
+    "forms": [
+      {
+        "name": "Application for a copy of a death certificate",
+        "number": null,
+        "url": "https://rgd.gov.lk/web/images/pdf/death/b63a.pdf"
+      },
+      {
+        "name": "Application for a translation of a birth, marriage or death certificate",
+        "number": null,
+        "url": "https://rgd.gov.lk/web/images/pdf/bmd-translation.pdf"
+      }
+    ],
+    "source_title": "Registrar General's Department — Obtaining Copies of Death Certificates",
+    "source_url": "https://rgd.gov.lk/web/index.php/en/services/civil-registration/death/obtain-copies-translations",
+    "drafted_on": "2026-12-07",
+    "verified_on": "2026-12-07",
+    "verified_by": "Sahaya officer",
+    "status": "approved"
   }
 ]
