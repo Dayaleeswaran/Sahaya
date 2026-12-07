@@ -75,8 +75,10 @@ async def keep_warm(every_secs: int = 20 * 60):
         await asyncio.sleep(every_secs)
 
 
-def make_llm():
-    """Vertex AI (billed to the GCP project credits) by default; AI Studio key as a backup."""
+def make_llm(tools=None):
+    """Vertex AI (billed to the GCP project credits) by default; AI Studio key as a backup.
+    The tools are given to the service itself (not only the context): tools arriving later in the context make the
+    Gemini Live session disconnect and connect again, which delayed the greeting by ~2.5 s."""
     voice = os.getenv("GEMINI_VOICE", "Zephyr")
     model = os.getenv("GEMINI_MODEL")  # optional override
     # language=None lets the model follow the caller's language instead of forcing en-US.
@@ -89,38 +91,41 @@ def make_llm():
         project = os.environ["GOOGLE_CLOUD_PROJECT"]
         location = os.getenv("GOOGLE_CLOUD_LOCATION", "us-central1")
         logger.info(f"Gemini Live via Vertex AI: project={project} location={location}")
-        return GeminiLiveVertexLLMService(
+        llm = GeminiLiveVertexLLMService(
             project_id=project,
             location=location,
             system_instruction=SYSTEM_INSTRUCTION,
+            tools=tools,
             settings=settings,
         )
-
-    settings = GeminiLiveLLMService.Settings(voice=voice, language=None)
-    if model:
-        settings.model = model
-    logger.info("Gemini Live via AI Studio API key (free tier)")
-    return GeminiLiveLLMService(
-        api_key=os.environ["GOOGLE_API_KEY"],
-        system_instruction=SYSTEM_INSTRUCTION,
-        settings=settings,
-    )
+    else:
+        settings = GeminiLiveLLMService.Settings(voice=voice, language=None)
+        if model:
+            settings.model = model
+        logger.info("Gemini Live via AI Studio API key (free tier)")
+        llm = GeminiLiveLLMService(
+            api_key=os.environ["GOOGLE_API_KEY"],
+            system_instruction=SYSTEM_INSTRUCTION,
+            tools=tools,
+            settings=settings,
+        )
+    # Pipecat connects to Gemini during setup but registers the tool handlers only later, at start. Registering them
+    # now makes the first connection carry the full system instruction (incl. Pipecat's note on background tools), so
+    # the session is not dropped and reopened (~2.5 s) just before the greeting.
+    llm._sync_registered_tool_handlers(None)
+    return llm
 
 
 async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
-    llm = make_llm()
-
     # Channels that can message the caller (Telegram calls) pass a "send_chat" function: those calls get per-call
     # tools that remember what was found and can send it to the caller's chat. Other calls use the shared tools.
     body = getattr(runner_args, "body", None)
     send_chat = body.get("send_chat") if isinstance(body, dict) else None
     send_file = body.get("send_file") if isinstance(body, dict) else None  # official form PDFs
     tools = make_tools(CallContext(send=send_chat, send_file=send_file)) if send_chat else TOOLS
+    llm = make_llm(tools)  # tools on the service, not the context: no reconnect before the greeting
 
-    context = LLMContext(
-        messages=[{"role": "user", "content": GREETING_TRIGGER}],
-        tools=tools,
-    )
+    context = LLMContext(messages=[{"role": "user", "content": GREETING_TRIGGER}])
     aggregators = LLMContextAggregatorPair(context)
     quiet = QuietMode()  # "stop talking" -> silent until the caller says "Sahaya"
 
