@@ -17,7 +17,10 @@ from telethon.errors import UserPrivacyRestrictedError
 from telethon.tl.types import DocumentAttributeAudio
 
 from app.channels.telegram_transport import CALL_RATE, TelegramCallTransport
+from app.channels.vision import VisionReply, respond_to_attachment, respond_to_form
 from app.services import chat, forms, office, voice, voice_reply
+from app.services.vision.errors import VisionError
+from app.services.vision.workflow import MAX_IMAGE_BYTES
 from app.settings import telegram_session_path
 from app.tasks import BackgroundTasks
 
@@ -277,6 +280,25 @@ class Telegram:
 
     async def _handle_message(self, event):
         msg = event.message
+        file = msg.file
+        mime = file.mime_type if file else None
+        if msg.photo or (msg.document and mime in {"image/jpeg", "image/png", "image/webp"}):
+            async def download():
+                if file and file.size and file.size > MAX_IMAGE_BYTES:
+                    raise VisionError("Each image must be 5 MB or less.", 413)
+                data = bytearray()
+                async for chunk in self.client.iter_download(msg.media, request_size=64 * 1024):
+                    if len(data) + len(chunk) > MAX_IMAGE_BYTES:
+                        raise VisionError("Each image must be 5 MB or less.", 413)
+                    data.extend(chunk)
+                return bytes(data)
+
+            try:
+                result = await respond_to_attachment(event.raw_text or "", download)
+            except VisionError as error:
+                result = VisionReply(str(error))
+            await self._send_vision(event, result)
+            return
         if msg.voice or msg.audio:  # 🎤 voice note: understand it, answer in text and as a voice note
             async with self.client.action(event.chat_id, "typing"):
                 audio = await msg.download_media(file=bytes)
@@ -299,6 +321,20 @@ class Telegram:
                           prefix=f"📍 {label}\n\n")
             return
         if not event.raw_text:
-            await event.reply("Please type your question, send a voice message 🎤, share your location 📍, or call me 📞.")
+            await event.reply("Type a question, send a voice note, share your location, or call. "
+                              "Send /vision for help with document photos.")
+            return
+        try:
+            result = await respond_to_form(event.raw_text)
+        except VisionError as error:
+            result = VisionReply(str(error))
+        if result is not None:
+            await self._send_vision(event, result)
             return
         await self._answer(event, event.raw_text)
+
+    async def _send_vision(self, event, result: VisionReply):
+        if result.pdf is not None and result.filename:
+            await self._file_sender(event.chat_id)(result.pdf, result.filename, result.text)
+        else:
+            await event.reply(result.text[:4000], parse_mode=None, link_preview=False)
