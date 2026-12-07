@@ -1,13 +1,43 @@
 # Sahaya voice (Daya)
 
 Voice assistant prototype: **Pipecat 1.17 + Gemini Live (`gemini-3.8-live`)**, talking Sinhala, Tamil and English
-through a browser call page. Answers come from the `search_gov_kb` tool (sample data for now).
+through a browser call page. Answers come from the `search_gov_kb` tool (knowledge base of official records).
 
 | File | What it does |
 |---|---|
 | `bot.py` | Pipeline (mic → Gemini Live → speaker) and the dev server at http://localhost:7860 |
 | `prompt.py` | Sahaya system instruction + greeting |
-| `tools.py` | Shared tool contract. `search_gov_kb()` uses **SAMPLE records** — replace with Sasi's approved KB |
+| `tools.py` | Shared tool contract: `search_gov_kb()` (knowledge base), `find_office()`, `send_to_chat` |
+| `kb.py`, `kb/records.json` | Knowledge base: service records written from official pages, approved by a person, meaning-based search |
+
+### Knowledge base (`kb.py`)
+- `kb/records.json` — 15 services, each written only from official pages, with `source_url`, fees, where to apply,
+  time and the official `forms`; unknown fields are left empty, and where two official pages disagree the record says so:
+  | Department | Records |
+  |---|---|
+  | Registration of Persons (drp.gov.lk) | `nic_first_time`, `nic_lost`, `nic_damaged` (no police report needed) |
+  | Registrar General (rgd.gov.lk) | `birth_certificate_copy`, `marriage_certificate_copy`, `death_certificate_copy` |
+  | Immigration (immigration.gov.lk) | `passport_new` (incl. online), `passport_child`, `passport_lost` |
+  | Motor Traffic (dmt.gov.lk) | `driving_licence_new`, `driving_licence_renewal`, `driving_licence_lost_damaged`, `vehicle_ownership_transfer`, `vehicle_revenue_licence` |
+  | Registrar of Companies (drc.gov.lk) | `company_registration` |
+
+  `business_registration` is `needs_source`: no official page was found, so Sahaya gives no steps.
+- Every record starts as `draft`. Check it against its source, then approve:
+  `python kb.py list` · `python kb.py approve nic_damaged` (shown as "Approved by Sahaya officer" — no names or dates) · `python kb.py search "my ID got wet"`.
+  Drafts are used with the label "official website; not yet checked by an officer" (`KB_ALLOW_DRAFTS=false` = approved only).
+- Search uses Gemini embeddings (`gemini-embedding-2`, cached in `kb/index.json`, refreshed when a record changes);
+  if two records about the same thing are close (e.g. "I need a new NIC") Sahaya asks one question (lost or damaged?).
+  Keyword fallback if the embedding call fails.
+
+### Official forms (`forms.py`)
+- "Send me the form" → on **Telegram** (chat and calls) Sahaya downloads the official PDF from the government website
+  and sends it as a file with the official link; if the download fails it sends the link only. On WhatsApp/web it
+  writes the form name and official link.
+- The model only passes a record id — it never chooses a URL. Form links must be `https://….gov.lk` (checked when the
+  records load and again after redirects), the file must really be a PDF, max 3 forms per request. Cached for 7 days
+  in `kb/forms_cache/` (git-ignored). Test: `python forms.py birth_certificate_copy`.
+- Chat replies keep links exact: links are masked before the Singlish/Tanglish rewrite and the Sinhala/Tamil
+  translation and put back afterwards (if a link is dropped or changed, the original text is used).
 | `quiet.py` | Quiet mode: "stop talking" / "shut up" / "be quiet" (English, Sinhala, Tamil, Singlish, Tanglish) silences Sahaya until the caller says "Sahaya" |
 
 | `office.py` | `find_office(place)`: finds the Divisional Secretariat for **any** village/town/city in Sri Lanka with a live Google Search (Gemini grounding) |
@@ -146,4 +176,4 @@ To call **in** instead: Twilio number → "A call comes in" → Webhook `https:/
 | `call_me.py` | Asks Twilio to call `MY_PHONE` and stream the call to `wss://<NGROK_HOST>/ws` |
 
 ## Next
-- Swap the stub data in `tools.py` for the real knowledge base.
+- An officer checks each draft record against its source and approves it (`python kb.py approve <id>`).
