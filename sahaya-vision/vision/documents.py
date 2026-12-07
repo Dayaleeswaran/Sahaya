@@ -4,6 +4,7 @@ Checks presence and legibility only (present / retake / missing) for the three
 pilot services. Never claims to verify document authenticity.
 """
 
+import json
 from pathlib import Path
 from typing import Literal
 
@@ -14,8 +15,10 @@ from pydantic import BaseModel, Field
 from vision.client import DEFAULT_VISION_MODEL, get_client
 from vision.privacy import image_to_part, mask_nics_in_text
 
-SERVICE_REQUIREMENTS: dict[str, list[str]] = {
-    "nic_replacement": [
+_KB_RECORDS_PATH = Path(__file__).resolve().parents[2] / "sahaya-voice" / "kb" / "records.json"
+
+_FALLBACK_REQUIREMENTS: dict[str, list[str]] = {
+    "nic_lost": [
         "Police report about the lost NIC",
         "Birth certificate (original or certified copy)",
         "Recent passport-size photographs",
@@ -32,6 +35,25 @@ SERVICE_REQUIREMENTS: dict[str, list[str]] = {
         "Completed business registration application form",
     ],
 }
+
+_SERVICE_ALIASES = {
+    "nic_replacement": "nic_lost",
+}
+
+
+def load_service_requirements() -> dict[str, list[str]]:
+    """Load required document lists from sahaya-voice/kb/records.json (with fallback)."""
+    reqs = dict(_FALLBACK_REQUIREMENTS)
+    if _KB_RECORDS_PATH.exists():
+        records = json.loads(_KB_RECORDS_PATH.read_text(encoding="utf-8"))
+        for rec in records:
+            docs = rec.get("documents") or []
+            if rec.get("status") == "approved" and docs:
+                reqs[rec["id"]] = docs
+    return reqs
+
+
+SERVICE_REQUIREMENTS: dict[str, list[str]] = load_service_requirements()
 
 READINESS_DISCLAIMER = (
     "Readiness and legibility check only — does not verify document authenticity. "
@@ -78,12 +100,14 @@ def check_documents(images: list[bytes | str | Path], service_id: str) -> dict:
 
     Args:
         images: List of in-memory image bytes or local sample file paths.
-        service_id: One of 'nic_replacement', 'birth_certificate_copy', 'business_registration'.
+        service_id: A record id from kb/records.json (e.g. 'nic_lost', 'birth_certificate_copy').
     """
-    if service_id not in SERVICE_REQUIREMENTS:
-        raise ValueError(f"Unknown service_id: {service_id!r}. Expected one of {list(SERVICE_REQUIREMENTS)}")
+    resolved_id = _SERVICE_ALIASES.get(service_id, service_id)
+    reqs_map = load_service_requirements()
+    if resolved_id not in reqs_map:
+        raise ValueError(f"Unknown service_id: {service_id!r}. Expected one of {sorted(reqs_map)}")
 
-    reqs = SERVICE_REQUIREMENTS[service_id]
+    reqs = reqs_map[resolved_id]
     if not images:
         return {
             "service_id": service_id,
