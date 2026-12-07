@@ -10,7 +10,10 @@ from pipecat.runner.types import SmallWebRTCRunnerArguments
 from pipecat.transports.whatsapp.api import WhatsAppConnectCall, WhatsAppWebhookRequest
 from pipecat.transports.whatsapp.client import WhatsAppClient
 
+from app.channels.vision import VisionReply, respond_to_attachment, respond_to_form
+from app.channels.whatsapp_media import IMAGE_TYPES, WhatsAppMedia
 from app.services import chat, voice
+from app.services.vision.errors import VisionError
 from app.settings import WhatsAppSettings
 from app.tasks import BackgroundTasks
 
@@ -29,6 +32,7 @@ class WhatsApp:
     def __init__(self, settings: WhatsAppSettings, session: aiohttp.ClientSession):
         self.settings = settings
         self._session = session
+        self._media = WhatsAppMedia(settings, session)
         self._calls = WhatsAppClient(
             whatsapp_token=settings.token,
             phone_number_id=settings.phone_number_id,
@@ -105,31 +109,68 @@ class WhatsApp:
         self._seen_message_ids.append(msg_id)
         await self._graph_post({"messaging_product": "whatsapp", "status": "read", "message_id": msg_id})
 
-        if message.get("type") == "text":
+        with logger.contextualize(service="whatsapp"):
+            try:
+                answer = await self._answer_message(message, sender)
+                if answer.pdf is not None and answer.filename:
+                    await self._send_pdf(sender, answer.pdf, answer.filename, answer.text)
+                    return
+                await self._send_text(sender, answer.text)
+            except VisionError as error:
+                if error.status >= 500:
+                    log.warning("WhatsApp document request failed (status {})", error.status)
+                await self._send_text(sender, str(error))
+
+    async def _answer_message(self, message: dict, sender: str) -> VisionReply:
+        kind = message.get("type")
+        if kind == "text":
             text = message.get("text", {}).get("body", "")
             log.info("WhatsApp text message received ({} characters)", len(text))
-            with logger.contextualize(service="whatsapp"):
-                answer = await chat.reply(f"whatsapp:{sender}", text)
-        else:
-            log.info("WhatsApp media message received")
-            answer = NON_TEXT_REPLY
+            result = await respond_to_form(text)
+            return result if result is not None else VisionReply(await chat.reply(f"whatsapp:{sender}", text))
+        if kind in ("image", "document"):
+            media = message.get(kind) or {}
+            if kind == "document" and media.get("mime_type") not in IMAGE_TYPES:
+                return VisionReply("Please send the page as a JPEG, PNG, or WebP image.")
+            log.info("WhatsApp document image received")
+            return await respond_to_attachment(
+                media.get("caption") or "", lambda: self._media.download_image(media.get("id"))
+            )
+        log.info("WhatsApp media message received")
+        return VisionReply(NON_TEXT_REPLY)
 
-        await self._graph_post({
+    async def _send_text(self, sender: str, text: str):
+        await self._send(sender, "text", {"preview_url": False, "body": text[:4096]})
+
+    async def _send_pdf(self, sender: str, pdf: bytes, filename: str, caption: str):
+        media_id = await self._media.upload_pdf(pdf, filename)
+        sent = await self._send(sender, "document", {
+            "id": media_id,
+            "filename": filename,
+            "caption": caption[:1024],
+        })
+        if not sent:
+            raise VisionError("WhatsApp couldn't deliver the PDF. Please try again or use Sahaya on the web.", 502)
+
+    async def _send(self, sender: str, kind: str, content: dict) -> bool:
+        return await self._graph_post({
             "messaging_product": "whatsapp",
             "recipient_type": "individual",
             "to": sender,
-            "type": "text",
-            "text": {"preview_url": False, "body": answer[:4096]},
+            "type": kind,
+            kind: content,
         })
 
-    async def _graph_post(self, payload: dict):
+    async def _graph_post(self, payload: dict) -> bool:
         settings = self.settings
         url = f"https://graph.facebook.com/{settings.api_version}/{settings.phone_number_id}/messages"
         try:
             async with self._session.post(
-                url, json=payload, headers={"Authorization": f"Bearer {settings.token}"}
+                url, json=payload, headers={"Authorization": f"Bearer {settings.token}"}, allow_redirects=False,
             ) as response:
-                if response.status >= 400:
-                    log.error("WhatsApp API request failed (HTTP {})", response.status)
+                if 200 <= response.status < 300:
+                    return True
+                log.error("WhatsApp API request failed (HTTP {})", response.status)
         except (aiohttp.ClientError, TimeoutError) as error:
             log.error("WhatsApp API request failed ({})", type(error).__name__)
+        return False
