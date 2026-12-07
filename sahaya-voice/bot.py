@@ -6,6 +6,7 @@ Run:  python bot.py      then open http://localhost:7860 and click Connect.
 import asyncio
 import datetime
 import os
+import ssl
 import sys
 import threading
 
@@ -14,6 +15,7 @@ for _stream in (sys.stdout, sys.stderr):
     if hasattr(_stream, "reconfigure"):
         _stream.reconfigure(encoding="utf-8", errors="replace")
 
+import certifi
 from dotenv import load_dotenv
 from loguru import logger
 from pipecat.frames.frames import LLMRunFrame
@@ -63,8 +65,30 @@ def _cached_vertex_credentials(credentials=None, credentials_path=None):
 GeminiLiveVertexLLMService._get_credentials = staticmethod(_cached_vertex_credentials)
 
 
+# The Google client also loads the certificate store twice for every new call (~2 s, also blocking the event loop).
+# Load it once and give the same SSL context to every call.
+_ssl_ctx = None
+_ssl_lock = threading.Lock()
+
+
+def _shared_ssl_ctx() -> ssl.SSLContext:
+    global _ssl_ctx
+    with _ssl_lock:
+        if _ssl_ctx is None:
+            _ssl_ctx = ssl.create_default_context(
+                cafile=os.environ.get("SSL_CERT_FILE", certifi.where()),
+                capath=os.environ.get("SSL_CERT_DIR"),
+            )
+        return _ssl_ctx
+
+
+def _http_options() -> dict:
+    return {"async_client_args": {"ssl": _shared_ssl_ctx()}}
+
+
 def warm_up():
-    """Get the Google token before the first call (call once at startup, e.g. in a thread)."""
+    """Get the Google token and certificates ready before the first call (call once at startup, e.g. in a thread)."""
+    _shared_ssl_ctx()
     if os.getenv("USE_VERTEX", "true").lower() == "true":
         try:
             _cached_vertex_credentials()
@@ -102,6 +126,7 @@ def make_llm(tools=None):
             system_instruction=SYSTEM_INSTRUCTION,
             tools=tools,
             settings=settings,
+            http_options=_http_options(),
         )
     else:
         settings = GeminiLiveLLMService.Settings(voice=voice, language=None)
@@ -113,6 +138,7 @@ def make_llm(tools=None):
             system_instruction=SYSTEM_INSTRUCTION,
             tools=tools,
             settings=settings,
+            http_options=_http_options(),
         )
     # Pipecat connects to Gemini during setup but registers the tool handlers only later, at start. Registering them
     # now makes the first connection carry the full system instruction (incl. Pipecat's note on background tools), so
