@@ -31,7 +31,7 @@ Replacing an NIC, requesting a birth certificate or registering a business can m
 The aim is simple: **a clearer answer, the right papers, fewer avoidable trips.**
 
 > [!NOTE]
-> **Prototype in development.** This checkout contains project documentation and README artwork. Application source, a public demo and evaluation results are not included here. The features below describe the intended prototype.
+> **Prototype in development.** This checkout includes a React chat and call interface and a FastAPI service for the website, WhatsApp, and Telegram. The standalone [vision package](sahaya-vision/README.md) provides document checks, letter explanations, and form pre-fill for local testing. Channel integration and the officer console are planned.
 
 <img src="assets/sahaya-journey.svg" alt="Ask naturally, prepare with clarity, and visit with confidence. A question becomes a checklist, source references and help with the official form." width="100%">
 
@@ -111,11 +111,15 @@ These are illustrative prompts for native-speaker review. The intended answer fo
 ```mermaid
 flowchart TB
     subgraph ENTRY["CITIZEN CHANNELS"]
-        CALL["WhatsApp call · Phone · Web call"]
-        TEXT["Web chat · WhatsApp chat"]
+        CALL["Web call · WhatsApp call · Telegram call"]
+        TEXT["Web chat · WhatsApp chat · Telegram chat and voice notes"]
     end
-    CALL --> VOICE["Pipecat + Gemini Live<br/>Voice conversation"]
-    TEXT --> CHAT["Gemini Flash<br/>Language-aware chat"]
+    subgraph API["SAHAYA FASTAPI SERVICE"]
+        VOICE["Pipecat + Gemini Live<br/>Voice conversation"]
+        CHAT["Gemini Flash<br/>Language-aware chat"]
+    end
+    CALL --> VOICE
+    TEXT --> CHAT
     VOICE --> TOOLS
     CHAT --> TOOLS
     subgraph TOOLS["SHARED TOOL CONTRACT"]
@@ -140,19 +144,19 @@ flowchart TB
     class KB,PDF,REVIEW data
 ```
 
-*Proposed architecture. Provider access, language quality and channel integrations still require implementation and validation.*
+*The diagram includes planned document and officer workflows. The web, WhatsApp, and Telegram adapters share the FastAPI app's chat, voice, and knowledge services.*
 
 <details>
 <summary><b>Engineering notes — behind the conversation</b></summary>
 
-| Layer | Planned approach |
+| Layer | Approach |
 |:---|:---|
-| Voice | Pipecat connects Gemini Live to WhatsApp calling, Twilio Media Streams and a web call button. |
-| Chat | Gemini Flash detects language/style, calls retrieval and returns an answer with citations and an out-of-scope flag. |
-| Knowledge | Reviewed records and document chunks, indexed with Gemini embeddings and linked to their sources. |
-| Vision | Structured extraction from sample notices, letters and documents; uncertain fields go to a person for review. |
-| Forms | PyMuPDF places reviewed values on the official form, with fonts supporting Sinhala and Tamil shaping. |
-| Web and API | React for the proposed citizen interface; Python and FastAPI for service endpoints. |
+| Voice | Pipecat connects Gemini Live to website, WhatsApp, and Telegram calls. |
+| Chat | Gemini Flash follows the user's language and style and retrieves official service records. |
+| Knowledge | Reviewed records are indexed with Gemini embeddings and linked to their sources. |
+| Vision | The standalone vision package checks documents and explains letters. Upload support in the channels is planned. |
+| Forms | Official form links and Telegram PDF delivery are available. The standalone vision package can pre-fill templates for local testing. |
+| Web and API | React provides the website interface. FastAPI hosts the API and can serve the built site. |
 
 Exact model IDs, language coverage, provider limits and hosting choices should be checked during implementation. They are not pinned by this documentation.
 
@@ -166,9 +170,9 @@ Exact model IDs, language coverage, provider limits and hosting choices should b
 |:---|:---|:---|
 | Product definition | Scope, features and architecture documented | Validate requirements with an office and citizens. |
 | Brand and documentation | Supplied logo, animated intro and README assets | Review the story and accessibility with the team. |
-| Voice and chat | Planned; application source absent | Complete one source-grounded conversation. |
-| Knowledge and officer console | Planned; service dataset absent | Approve records for three pilot services. |
-| Document and form tools | Planned; implementation absent | Produce a reviewed PDF using synthetic documents. |
+| Voice and chat | React chat and calls with optional WhatsApp and Telegram integrations | Validate each channel with real conversations. |
+| Knowledge and officer console | Source-linked service records with semantic and keyword search | Build the officer review workflow. |
+| Document and form tools | Official form links, Telegram PDF delivery, and a standalone vision package | Connect uploads and vision results to the channels. |
 | Evaluation | No results supplied | Run native-speaker and task-completion evaluations. |
 | Public demo | No published URL supplied | Record a working walkthrough. |
 
@@ -195,7 +199,7 @@ Also check document-reading errors, form-field accuracy after review, readiness-
 
 ## 06 / Explore this checkout
 
-This repository holds the project README, its artwork and the Sahaya website prototype.
+Sahaya runs locally with Python and pnpm.
 
 ```text
 Sahaya/
@@ -204,51 +208,35 @@ Sahaya/
 │   ├── sahaya-hero.svg          Animated introduction (reduced-motion aware)
 │   ├── badge-*.svg              Two-part badges
 │   └── sahaya-journey.svg       Ask → prepare → visit illustration
-├── sahaya-web/                  Website prototype (React + Vite)
-│   ├── src/GateIntro.jsx        Scroll-controlled entrance through the golden gate
-│   ├── src/Home.jsx             Homepage revealed through the doorway
-│   ├── public/frames/           Gate animation frames (doorway made transparent)
+├── sahaya-web/                  React landing page and chat and call interface
+│   ├── src/features/            Assistant components and browser call handling
+│   ├── public/frames/           Gate animation frames
 │   └── scripts/make_frames.py   Rebuilds the frames from the source video
-└── sahaya-voice/                Voice + WhatsApp assistant (Pipecat + Gemini Live)
-    ├── bot.py                   Voice pipeline and browser call
-    ├── chat.py                  WhatsApp text agent
-    ├── whatsapp_server.py       WhatsApp webhook for chat and calls
-    └── tools.py                 Shared search_gov_kb tool (sample records)
+└── sahaya-api/                  FastAPI entry point and shared Python services
+    ├── app/                    API routes, channel adapters, and assistant services
+    └── logs/                   Local rotating logs, created at startup
 ```
 
-**Run the website locally**
+**Start FastAPI** in PowerShell from the repository root. For a fresh checkout, copy `.env.example` to `.env` and fill in your Gemini settings before starting. Existing checkouts can continue to use their local `sahaya-voice/.env`.
 
-```bash
+```powershell
+cd sahaya-api
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 7861
+```
+
+**Start Vite** in a second PowerShell terminal from the repository root.
+
+```powershell
 cd sahaya-web
-npm install
-npm run dev        # http://localhost:5173
+pnpm.cmd install
+pnpm.cmd dev
 ```
 
-The source video is not stored in this repository. To rebuild the frames, place it at `Video/Camera_gliding_through_golden_gate_67c3ae6a_1080p.mp4` and run `python sahaya-web/scripts/make_frames.py` from the repository root (needs Python with `numpy`, `opencv-python-headless`, `Pillow`, and `ffmpeg` on the PATH).
+Open the [website](http://localhost:5173) or go directly to the [assistant](http://localhost:5173/simulator). For a single-process run, build the website with `pnpm.cmd build` and restart FastAPI. It serves the build at [localhost:7861](http://localhost:7861) alongside the API and any enabled channels. See the [service setup](sahaya-api/README.md) for credentials, Telegram, WhatsApp, and logs.
 
-<details>
-<summary><b>Application handoff — proposed layout and configuration</b></summary>
-
-This is the intended implementation layout, rather than files present in this checkout:
-
-```text
-server.py        FastAPI entry point and channel endpoints
-voice/           Pipecat pipeline and voice-agent configuration
-chat/            Language detection, chat agent and WhatsApp webhook
-kb/              Reviewed records, embeddings and retrieval
-officer/         Paper ingestion and approval console
-vision/          Document checks, letter explanation and form pre-fill
-tools.py         Shared functions used by voice and chat
-web/             Citizen chat and call interface
-eval/            Test prompts and native-speaker evaluations
-data/            Synthetic sample documents only
-```
-
-Planned configuration includes `GOOGLE_API_KEY`, WhatsApp credentials and webhook verification, Twilio credentials and TURN configuration. Final variable names and launch commands belong with the implementation. Keep secrets out of source control.
-
-There is no `server.py`, dependency manifest or application test suite here, so runnable application setup is not available yet.
-
-</details>
+The source video is stored separately. To rebuild the frames, place it at `Video/Camera_gliding_through_golden_gate_67c3ae6a_1080p.mp4` and run `python sahaya-web/scripts/make_frames.py` from the repository root. This requires `numpy`, `opencv-python-headless`, `Pillow`, and `ffmpeg` on the PATH.
 
 <a id="responsible-design"></a>
 

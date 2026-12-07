@@ -6,7 +6,7 @@ Document understanding, official form pre-fill, and privacy safeguards for **Sah
 
 | File | Purpose |
 |---|---|
-| `client.py` | Shared Gemini client (`USE_VERTEX` or `GOOGLE_API_KEY`, matching `sahaya-voice`) |
+| `client.py` | Gemini client using the API's Vertex AI or API-key configuration |
 | `privacy.py` | Sri Lankan NIC validation, NIC masking for logs, and in-memory image loading (no disk storage) |
 | `documents.py` | `check_documents(images, service_id)` -> `present` / `retake` / `missing` readiness check |
 | `letters.py` | `explain_letter(image, lang)` -> plain-language `summary`, `deadline`, `action`, `quote` |
@@ -14,7 +14,7 @@ Document understanding, official form pre-fill, and privacy safeguards for **Sah
 
 ## Setup & Local Testing
 
-From `sahaya-voice` (using its existing `.venv`):
+From `sahaya-api` (using its existing `.venv`):
 
 ```powershell
 .venv\Scripts\python -m pip install -e ..\sahaya-vision
