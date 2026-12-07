@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import SimulatorIcon from './SimulatorIcon.jsx'
+import AssistantIcon from './AssistantIcon.jsx'
 import { callDuration } from './useBrowserCall.js'
 
 function CallTimer({ startedAt }) {
@@ -32,13 +32,13 @@ export default function CallPanel({ call, logo }) {
       </p>
       <div className="controls">
         <button className={`round${call.speakerMuted ? ' on' : ''}`} type="button" aria-label="Mute speaker" aria-pressed={call.speakerMuted} onClick={call.toggleSpeaker}>
-          <SimulatorIcon name="speaker" />
+          <AssistantIcon name="speaker" />
         </button>
         <button className={`round${call.microphoneMuted ? ' on' : ''}`} type="button" aria-label="Mute microphone" aria-pressed={call.microphoneMuted} onClick={call.toggleMicrophone}>
-          <SimulatorIcon name="microphone" />
+          <AssistantIcon name="microphone" />
         </button>
         <button className="round end" ref={endRef} type="button" aria-label="End call" onClick={call.end}>
-          <SimulatorIcon name="hangup" />
+          <AssistantIcon name="hangup" />
         </button>
       </div>
     </section>

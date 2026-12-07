@@ -5,11 +5,15 @@ const root = createRoot(document.getElementById('root'))
 const route = window.location.pathname.replace(/\/$/, '')
 
 if (route === '/simulator') {
+  window.history.replaceState(window.history.state, '', `/assistant${window.location.search}${window.location.hash}`)
+}
+
+if (route === '/assistant' || route === '/simulator') {
   document.body.classList.remove('intro-lock')
-  document.title = 'Chat and call Sahaya'
+  document.title = 'Sahaya Assistant'
   const callFirst = new URLSearchParams(window.location.search).get('mode') === 'call'
-  import('./features/simulator/SimulatorPage.jsx').then(({ default: SimulatorPage }) => {
-    root.render(<SimulatorPage callFirst={callFirst} />)
+  import('./features/assistant/AssistantPage.jsx').then(({ default: AssistantPage }) => {
+    root.render(<AssistantPage callFirst={callFirst} />)
   })
 } else {
   import('./App.jsx').then(({ default: App }) => { root.render(<App />) })

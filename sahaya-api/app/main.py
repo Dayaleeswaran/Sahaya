@@ -2,7 +2,7 @@ import asyncio
 from contextlib import AsyncExitStack, asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from loguru import logger
 
@@ -100,7 +100,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     index = settings.web_dist / "index.html"
 
     @app.get("/simulator", include_in_schema=False)
-    async def simulator() -> FileResponse:
+    async def redirect_simulator(request: Request) -> RedirectResponse:
+        target = request.url.replace(path="/assistant")
+        return RedirectResponse(target.path + (f"?{target.query}" if target.query else ""), status_code=308)
+
+    @app.get("/assistant", include_in_schema=False)
+    async def assistant() -> FileResponse:
         if not index.is_file():
             raise HTTPException(503, "Build sahaya-web or open the Vite development server")
         return FileResponse(index)

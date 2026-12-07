@@ -2,7 +2,7 @@ const WHATSAPP_URL = import.meta.env.VITE_WHATSAPP_URL
 
 export default function WhatsAppFab() {
   return (
-    <a className="wa-fab" href={WHATSAPP_URL || '/simulator'} target={WHATSAPP_URL ? '_blank' : undefined}
+    <a className="wa-fab" href={WHATSAPP_URL || '/assistant'} target={WHATSAPP_URL ? '_blank' : undefined}
        rel={WHATSAPP_URL ? 'noopener noreferrer' : undefined} aria-label={WHATSAPP_URL ? 'Chat with Sahaya on WhatsApp' : 'Chat with Sahaya'}>
       <span className="wa-fab-label">Chat with Sahaya</span>
       <span className="wa-fab-icon" aria-hidden="true">

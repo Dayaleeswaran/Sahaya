@@ -3,9 +3,9 @@ import { getTabSession, sendChat } from './api.js'
 import CallPanel from './CallPanel.jsx'
 import ChatMessage from './ChatMessage.jsx'
 import DocumentsDialog from './DocumentsDialog.jsx'
-import SimulatorIcon from './SimulatorIcon.jsx'
+import AssistantIcon from './AssistantIcon.jsx'
 import useBrowserCall from './useBrowserCall.js'
-import './simulator.css'
+import './assistant.css'
 
 const LOGO = '/img/sahaya-logo.webp'
 const EXAMPLES = [
@@ -22,7 +22,7 @@ function newMessage(id, direction, text, extra = {}) {
   return { id, direction, text, stamp: timeLabel(), ...extra }
 }
 
-export default function SimulatorPage({ callFirst }) {
+export default function AssistantPage({ callFirst }) {
   const [sessionId] = useState(getTabSession)
   const [messages, setMessages] = useState([])
   const [draft, setDraft] = useState('')
@@ -86,15 +86,15 @@ export default function SimulatorPage({ callFirst }) {
   }
 
   return (
-    <main className="simulator" aria-label="Sahaya web assistant">
+    <main className="sahaya-assistant" aria-label="Sahaya web assistant">
       <section className="assistant-shell" aria-label="Chat and call Sahaya">
         <div className="conversation" inert={calling ? '' : undefined}>
           <header className="assistant-header">
-            <a className="ib" href="/" aria-label="Back to Sahaya home"><SimulatorIcon name="back" /></a>
+            <a className="ib" href="/" aria-label="Back to Sahaya home"><AssistantIcon name="back" /></a>
             <img className="avatar" src={LOGO} alt="" />
             <div className="who"><h1>Sahaya</h1><small>{typing ? 'Typing…' : 'Public services assistant'}</small></div>
             <button className="call-button" ref={startCallRef} type="button" onClick={call.start} autoFocus={callFirst}>
-              <SimulatorIcon name="call" /> <span>Voice call</span>
+              <AssistantIcon name="call" /> <span>Voice call</span>
             </button>
           </header>
 
@@ -126,7 +126,7 @@ export default function SimulatorPage({ callFirst }) {
                 {EXAMPLES.map(({ label, text, language, languageLabel }) => (
                   <button type="button" className="topic" key={language} lang={language} disabled={typing} onClick={() => send(text)}>
                     <span><small>{languageLabel}</small>{label}</span>
-                    <SimulatorIcon name="forward" />
+                    <AssistantIcon name="forward" />
                   </button>
                 ))}
               </div>
@@ -134,7 +134,7 @@ export default function SimulatorPage({ callFirst }) {
             <form className="assistant-composer" onSubmit={(event) => { event.preventDefault(); void send(draft) }}>
               <button className="vision-open" type="button" ref={documentsButtonRef} aria-haspopup="dialog"
                 onClick={() => setDocumentsOpen(true)}>
-                <SimulatorIcon name="document" /> <span>Documents</span>
+                <AssistantIcon name="document" /> <span>Documents</span>
               </button>
               <textarea ref={draftRef} rows="1" placeholder="Ask Sahaya…" aria-label="Message" maxLength="2000" value={draft}
                 onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => {
@@ -144,7 +144,7 @@ export default function SimulatorPage({ callFirst }) {
                   }
                 }} />
               <button className="send-button" type="submit" aria-label="Send message" disabled={!draft.trim() || typing}>
-                <SimulatorIcon name="send" />
+                <AssistantIcon name="send" />
               </button>
             </form>
             <p className="assistant-note">Confirm requirements with the responsible office before you visit.</p>

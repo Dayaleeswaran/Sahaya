@@ -1,4 +1,4 @@
-import SimulatorIcon from './SimulatorIcon.jsx'
+import AssistantIcon from './AssistantIcon.jsx'
 
 const INLINE_TOKEN = /(\[([^\]\n]+)\]\((https?:\/\/(?:[^()\s]+|\([^()\s]*\))+)\)|https?:\/\/[^\s<>"\]\[]+|\*\*([^*\n]+)\*\*|\*([^*\n]+)\*|_([^_\n]+)_)/gi
 
@@ -35,14 +35,14 @@ export default function ChatMessage({ message, first, retry, busy }) {
     <div className={`msg ${direction}${first ? ' first' : ''}`}>
       {call ? (
         <div className={`callcard${call.failed ? ' missed' : ''}`}>
-          <span className="ci"><SimulatorIcon name="call" /></span>
+          <span className="ci"><AssistantIcon name="call" /></span>
           <span><b>Voice call</b><span className="call-result">{call.failed || !call.duration ? call.reason : call.duration}</span></span>
         </div>
       ) : direction === 'in' ? <ReplyText text={text} /> : text}
       {error && <button className="retry" type="button" onClick={retry} disabled={busy}>Retry</button>}
       <span className="meta" aria-hidden="true">
         {stamp}
-        {direction === 'out' && !call && <SimulatorIcon name="read" className={`tick${sent ? ' read' : ''}`} />}
+        {direction === 'out' && !call && <AssistantIcon name="read" className={`tick${sent ? ' read' : ''}`} />}
       </span>
     </div>
   )

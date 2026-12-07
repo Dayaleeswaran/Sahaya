@@ -10,7 +10,7 @@ const paths = {
   "read": "M11.1.6 4.9 6.8 2.3 4.2 1.2 5.3l3.7 3.7 7.3-7.3zM14.8.6 8.6 6.8l-.8-.8-1.1 1.1 1.9 1.9 7.3-7.3z"
 }
 
-export default function SimulatorIcon({ name, className }) {
+export default function AssistantIcon({ name, className }) {
   return (
     <svg className={className} viewBox={name === 'read' ? '0 0 16 11' : '0 0 24 24'} aria-hidden="true">
       <path d={paths[name]} />
