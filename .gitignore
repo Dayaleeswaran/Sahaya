@@ -3,3 +3,14 @@ dist/
 *.mp4
 *.mov
 Video/
+Documents/
+ProjectContext/
+*.egg-info/
+__pycache__/
+*.pyc
+sahaya-vision/data/samples/
+sahaya-vision/data/test_output/
+sahaya-vision/data/forms/*.pdf
+sahaya-vision/data/fonts/*.ttf
+sahaya-vision/demo_ui.py
+sahaya-vision/test_vision.py
