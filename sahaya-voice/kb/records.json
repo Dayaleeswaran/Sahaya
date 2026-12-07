@@ -297,5 +297,154 @@
     "verified_on": "2026-12-07",
     "verified_by": "Sahaya officer",
     "status": "approved"
+  },
+  {
+    "id": "passport_new",
+    "service": "Get or renew a Sri Lankan passport (adult, applying in Sri Lanka)",
+    "applies_when": "A Sri Lankan citizen aged 16 or over, living in Sri Lanka, wants a first passport or a new one (renewal). Not for a lost passport (see passport_lost) or a child under 16 (see passport_child).",
+    "keywords": [
+      "passport",
+      "travel document",
+      "renew passport",
+      "new passport",
+      "immigration",
+      "online passport",
+      "ගමන් බලපත්‍ර",
+      "පාස්පෝට්",
+      "கடவுச்சீட்டு",
+      "பாஸ்போர்ட்"
+    ],
+    "steps": [
+      "Online (age 16 or over): apply at https://www.immigration.gov.lk in English. Upload JPEG scans (under 5 MB each) of your NIC, birth certificate and, if it applies, marriage certificate. You need a mobile number and an email address.",
+      "Choose where to give your fingerprints: the Immigration Head Office, a Regional Office, or a DRP unit at a nominated Divisional Secretariat. Pay online by card, or choose 'Pay at bank' and pay at a Bank of Ceylon branch with the printed receipt.",
+      "Wait for the SMS with your date and time. Do not go before you get it. Then go with the original documents for your fingerprints, signature and photo.",
+      "Or in person: get the application form (Head Office, Regional Offices, your Divisional Secretariat, or download it), have your photo taken at an authorised photo studio, and hand it in at the Head Office in Battaramulla or a Regional Office (Kandy, Matara, Vavuniya, Kurunegala, Jaffna).",
+      "Online applications: the passport is sent by registered post (normal) or courier (urgent); the department pays the postage."
+    ],
+    "documents": [
+      "National Identity Card (original and a photocopy)",
+      "Birth certificate (original and a photocopy)",
+      "Your current passport, if you have one (with a copy of the bio-data page)",
+      "Marriage certificate, if your name changed after marriage",
+      "Photo studio acknowledgement (in-person applications), or the SMS with your date and time (online applications)",
+      "If it applies: professional/educational and service certificates, dual citizenship certificate"
+    ],
+    "fees": "Normal service Rs. 10,000; urgent service Rs. 20,000. Rs. 350 if your photo is taken at a DS-DRP unit (online applications).",
+    "where_to_apply": "Department of Immigration and Emigration Head Office, 'Suhurupaya', Battaramulla, or a Regional Office (Kandy, Matara, Vavuniya, Kurunegala, Jaffna). Online applicants give fingerprints at the Head Office, a Regional Office or a nominated Divisional Secretariat DRP unit. Hotline: 1962.",
+    "processing_time": "Normal service: 30 working days. Urgent service: same day at the office (online urgent: about 3 days after your fingerprints).",
+    "office": "Department of Immigration and Emigration",
+    "forms": [
+      {
+        "name": "Passport (travel document) application form",
+        "number": null,
+        "url": "https://www.immigration.gov.lk/content/files/applications/passport_application.pdf"
+      }
+    ],
+    "source_title": "Department of Immigration and Emigration — Issue of Passports, and Instructions to Apply Online for a Passport",
+    "source_url": "https://www.immigration.gov.lk/pages_e.php?id=8",
+    "other_sources": [
+      "https://immigration.gov.lk/content/files/guidelines/Instructions for Online TD - Local Applicants -english_3.pdf"
+    ],
+    "drafted_on": "2026-12-07",
+    "verified_on": "2026-12-07",
+    "verified_by": "Sahaya officer",
+    "status": "approved"
+  },
+  {
+    "id": "passport_child",
+    "service": "Get a passport for a child under 16",
+    "applies_when": "A passport for a child (minor) under 16 years old. Children can no longer be added to a parent's passport.",
+    "keywords": [
+      "passport",
+      "child",
+      "children",
+      "baby",
+      "minor",
+      "under 16",
+      "kid",
+      "ළමා",
+      "දරුවා",
+      "குழந்தை",
+      "பிள்ளை"
+    ],
+    "steps": [
+      "Children can no longer be added to a parent's passport; each child needs their own.",
+      "Get the passport application form (Head Office, Regional Offices, your Divisional Secretariat, or download it) and have the child's photo taken at an authorised photo studio.",
+      "Both parents or the legal guardian must come with the child to the Head Office in Battaramulla or a Regional Office (Kandy, Matara, Vavuniya, Kurunegala, Jaffna).",
+      "Choose 3-year or 10-year validity, and normal or urgent service."
+    ],
+    "documents": [
+      "Child's birth certificate (original and a photocopy)",
+      "Photo studio acknowledgement",
+      "Parents' passports with photocopies (or their NICs if they have no passport)",
+      "Parents' consent letter",
+      "The child's current passport, if any",
+      "Adopted children: certificate of adoption, the court order and a letter from the Commissioner of Probation and Child Care"
+    ],
+    "fees": "3-year validity: Rs. 3,000 normal, Rs. 9,000 urgent. 10-year validity: Rs. 10,000 normal, Rs. 20,000 urgent.",
+    "where_to_apply": "Department of Immigration and Emigration Head Office, 'Suhurupaya', Battaramulla, or a Regional Office (Kandy, Matara, Vavuniya, Kurunegala, Jaffna). Hotline: 1962.",
+    "processing_time": "Normal service: 30 working days. Urgent service: same day.",
+    "office": "Department of Immigration and Emigration",
+    "forms": [
+      {
+        "name": "Passport (travel document) application form",
+        "number": null,
+        "url": "https://www.immigration.gov.lk/content/files/applications/passport_application.pdf"
+      }
+    ],
+    "source_title": "Department of Immigration and Emigration — Issue of Passports (Minors)",
+    "source_url": "https://www.immigration.gov.lk/pages_e.php?id=8",
+    "drafted_on": "2026-12-07",
+    "verified_on": "2026-12-07",
+    "verified_by": "Sahaya officer",
+    "status": "approved"
+  },
+  {
+    "id": "passport_lost",
+    "service": "Report a lost or stolen passport and get a new one",
+    "applies_when": "Your Sri Lankan passport is lost or stolen (in Sri Lanka). (For a normal renewal, see passport_new.)",
+    "keywords": [
+      "passport",
+      "lost passport",
+      "stolen passport",
+      "missing passport",
+      "ගමන් බලපත්‍රය නැති",
+      "පාස්පෝට් නැති",
+      "கடவுச்சீட்டு தொலைந்த",
+      "பாஸ்போர்ட் காணவில்லை"
+    ],
+    "steps": [
+      "Report the loss to the Immigration hotline on 011 210 1533 (8.30 am to 4.00 pm, Monday to Friday, except government holidays).",
+      "Make a complaint at your local police station as soon as possible and get the original police complaint. It must include the lost passport's number; if you don't know it, the Head Office or a Regional Office can give it to you.",
+      "The police send the details to the Department, and the lost passport is cancelled. It can never be used for travel again, even if you find it.",
+      "Apply for a new passport in person at the Immigration Head Office or a Regional Office (online applications are not allowed for a lost passport), with the documents for a new passport plus the police complaint.",
+      "If you find the old passport later, hand it in to the Department."
+    ],
+    "documents": [
+      "Original police complaint with the lost passport number",
+      "The documents for a new passport: NIC, birth certificate (originals and photocopies), photo studio acknowledgement, marriage certificate if your name changed",
+      "If it was lost abroad: the temporary travel document you used to come back, with a photocopy"
+    ],
+    "fees": "The normal passport fee plus a fine: Rs. 20,000 if the passport was lost within one year of being issued, Rs. 15,000 if lost after one year (the page says this applies if the passport had not expired).",
+    "where_to_apply": "Department of Immigration and Emigration Head Office, 'Suhurupaya', Battaramulla, or a Regional Office (Kandy, Matara, Vavuniya, Kurunegala, Jaffna). Lost-passport hotline: 011 210 1533.",
+    "processing_time": null,
+    "office": "Department of Immigration and Emigration",
+    "forms": [
+      {
+        "name": "Passport (travel document) application form",
+        "number": null,
+        "url": "https://www.immigration.gov.lk/content/files/applications/passport_application.pdf"
+      }
+    ],
+    "source_title": "Department of Immigration and Emigration — Lost or stolen passport, and Issue of Passports",
+    "source_url": "https://www.immigration.gov.lk/pages_e.php?id=12",
+    "other_sources": [
+      "https://www.immigration.gov.lk/pages_e.php?id=8",
+      "https://immigration.gov.lk/content/files/guidelines/Instructions for Online TD - Local Applicants -english_3.pdf"
+    ],
+    "drafted_on": "2026-12-07",
+    "verified_on": "2026-12-07",
+    "verified_by": "Sahaya officer",
+    "status": "approved"
   }
 ]
