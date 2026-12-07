@@ -64,7 +64,8 @@ class _TelegramInput(BaseInputTransport):
         await super().start(frame)
         await self.set_transport_ready(frame)
         self._started = True
-        await self._transport.call_connected()
+        # The greeting starts from call_connected(), which _connect() fires once the call is actually answered. The
+        # pipeline itself (and its Gemini connection) is started earlier, while the call is still being set up.
 
     async def feed(self, pcm: bytes):
         """Caller audio (PCM16 mono, CALL_RATE) from the Telegram call."""
@@ -118,6 +119,7 @@ class TelegramCallTransport(BaseTransport):
         self._input = _TelegramInput(self, params, name="TelegramInput")
         self._output = _TelegramOutput(self, params, name="TelegramOutput")
         self._connected = False
+        self.audio_logged = False  # first audio frame of this call logged
         self._register_event_handler("on_client_connected")
         self._register_event_handler("on_client_disconnected")
 
@@ -136,6 +138,11 @@ class TelegramCallTransport(BaseTransport):
         if self._connected:
             self._connected = False
             await self._call_event_handler("on_client_disconnected", self.chat_id)
+
+    async def abort(self):
+        """The call never connected (declined, not answered, blocked): stop the pipeline started for it."""
+        self._connected = False
+        await self._call_event_handler("on_client_disconnected", self.chat_id)
 
     async def feed(self, pcm: bytes):
         await self._input.feed(pcm)
@@ -156,15 +163,17 @@ class TelegramCallTransport(BaseTransport):
 # loop (creating it at import time gave "Future attached to a different loop" when answering calls).
 client: TelegramClient
 calls: PyTgCalls
-active: dict[int, TelegramCallTransport] = {}
+active: dict[int, TelegramCallTransport] = {}   # chat id -> call; each call has its own Gemini Live session
 _tasks: set[asyncio.Task] = set()
-_first_frame_logged = False
+# Calls at the same time. Each one is a separate Gemini Live session (billed per minute) — raise with care.
+MAX_CALLS = max(1, int(os.getenv("TG_MAX_CALLS", "3")))
 
 
-def _spawn(coro):
+def _spawn(coro) -> asyncio.Task:
     task = asyncio.create_task(coro)
     _tasks.add(task)
     task.add_done_callback(_tasks.discard)
+    return task
 
 
 async def _connect(chat_id: int, outgoing: bool = False) -> Exception | None:
@@ -174,32 +183,45 @@ async def _connect(chat_id: int, outgoing: bool = False) -> Exception | None:
     active[chat_id] = transport
     params = AudioParameters(CALL_RATE, 1)
     config = CallConfig(timeout=CALLBACK_RING_SECS) if outgoing else None
+    # Start the voice pipeline first: connecting to Gemini takes ~2.5 s, so do it while the call is being answered
+    # (or, for a call-back, while the phone rings) instead of after. The greeting waits for call_connected() below.
+    pipeline = _spawn(_run_call(transport))
     try:
         # Incoming: answers the call. Outgoing: rings the user and waits until they pick up (or the timeout).
         await calls.play(chat_id, MediaStream(ExternalMedia.AUDIO, params), config=config)  # our audio = Sahaya's voice
         await calls.record(chat_id, RecordStream(audio=True, audio_parameters=params))     # receive the caller's audio
     except Exception as e:
         logger.error(f"Could not {'place' if outgoing else 'answer'} the call: {type(e).__name__}: {e}")
-        active.pop(chat_id, None)
-        try:
-            await calls.leave_call(chat_id)
-        except Exception:
-            pass
+        _spawn(_stop_pipeline(transport, pipeline))  # its clean-up frees the line and leaves the call
         return e
-    _spawn(_run_call(transport))
+    await transport.call_connected()  # caller is on the line: Sahaya greets them
     return None
+
+
+async def _stop_pipeline(transport: TelegramCallTransport, pipeline: asyncio.Task):
+    try:
+        await transport.abort()
+        await asyncio.wait_for(asyncio.shield(pipeline), 10)
+    except Exception:
+        pipeline.cancel()
+
+
+def _lines_full() -> bool:
+    return len(active) >= MAX_CALLS
 
 
 async def on_incoming_call(_, update: ChatUpdate):
     chat_id = update.chat_id
-    if active:
-        logger.info(f"Incoming call from …{str(chat_id)[-4:]} while busy: declining")
+    if chat_id in active:  # the same caller is already connected (repeated update)
+        return
+    if _lines_full():
+        logger.info(f"Incoming call from …{str(chat_id)[-4:]}: all {MAX_CALLS} lines busy, declining")
         try:
             await calls.leave_call(chat_id)
         except Exception as e:
             logger.debug(f"decline failed: {e}")
         return
-    logger.info(f"Incoming Telegram call from …{str(chat_id)[-4:]}: answering")
+    logger.info(f"Incoming Telegram call from …{str(chat_id)[-4:]}: answering ({len(active) + 1}/{MAX_CALLS} lines)")
     await _connect(chat_id)
 
 
@@ -220,8 +242,11 @@ def _callback_tool(user_id: int):
     async def call_me_back() -> dict:
         """Call the user on Telegram right now so they can talk to Sahaya by voice. Use this ONLY when the user asks
         Sahaya to call them (e.g. "call me", "can you call me?", "මට call කරන්න", "என்னை அழையுங்கள்")."""
-        if active:
-            return {"status": "busy", "message": "Sahaya is on another call. Ask the user to try again in a few minutes."}
+        if user_id in active:
+            return {"status": "already_on_call", "message": "The user is already on a call with Sahaya."}
+        if _lines_full():
+            return {"status": "busy", "message": "All of Sahaya's call lines are busy. Ask the user to try again in a "
+                                                 "few minutes, or to call Sahaya with the 📞 button."}
         last = _last_callback.get(user_id, 0.0)
         if time.monotonic() - last < CALLBACK_COOLDOWN_SECS:
             return {"status": "too_soon",
@@ -286,22 +311,25 @@ async def _run_call(transport: TelegramCallTransport):
     except Exception as e:
         logger.error(f"Voice pipeline ended with an error: {type(e).__name__}: {e}")
     finally:
-        active.pop(transport.chat_id, None)
-        try:
-            await calls.leave_call(transport.chat_id)
-        except Exception:
-            pass
+        mine = active.get(transport.chat_id) is transport  # False if the same person has a newer call now
+        if mine:
+            active.pop(transport.chat_id, None)
+        if mine or transport.chat_id not in active:
+            try:
+                await calls.leave_call(transport.chat_id)
+            except Exception:
+                pass
         logger.info("Telegram call finished")
 
 
 async def on_frames(_, update: StreamFrames):
-    global _first_frame_logged
     transport = active.get(update.chat_id)
     if not transport:
         return
-    if not _first_frame_logged:
-        _first_frame_logged = True
-        logger.info(f"Receiving caller audio (device={update.device}, {len(update.frames[0].frame)} bytes/frame)")
+    if not transport.audio_logged:
+        transport.audio_logged = True
+        logger.info(f"Receiving audio from …{str(update.chat_id)[-4:]} (device={update.device}, "
+                    f"{len(update.frames[0].frame)} bytes/frame)")
     for f in update.frames:
         await transport.feed(f.frame)
 
@@ -335,7 +363,30 @@ async def _answer(event, text: str, prefix: str = "", voice: bool = False):
                                    attributes=[DocumentAttributeAudio(duration=seconds, voice=True)])
 
 
+MISSED_MSG_MAX_AGE = 60 * 60  # on start-up, answer messages that arrived while Sahaya was offline, if this recent
+MESSAGE_ERROR_REPLY = ("Sorry, something went wrong on my side. Please send your message again in a minute, "
+                       "or call me 📞.")
+
+
 async def on_message(event):
+    age = time.time() - event.message.date.timestamp()
+    who = f"…{str(event.sender_id)[-4:]}"
+    if age > MISSED_MSG_MAX_AGE:
+        logger.info(f"Skipping an old message from {who} ({age / 3600:.1f} h old, sent while Sahaya was offline)")
+        return
+    logger.info(f"Message from {who}" + (f" (sent {age / 60:.0f} min ago, while Sahaya was offline)" if age > 120 else ""))
+    try:
+        await _handle_message(event)
+    except Exception as e:
+        # Never leave the user with silence: say something went wrong, and log why.
+        logger.exception(f"Could not answer the message from {who}: {type(e).__name__}: {e}")
+        try:
+            await event.reply(MESSAGE_ERROR_REPLY)
+        except Exception:
+            pass
+
+
+async def _handle_message(event):
     msg = event.message
     if msg.voice or msg.audio:  # 🎤 voice note: understand it, answer in text and as a voice note
         async with client.action(event.chat_id, "typing"):
@@ -366,13 +417,15 @@ async def on_message(event):
 
 async def main():
     global client, calls
-    client = TelegramClient("sahaya", int(os.environ["TG_API_ID"]), os.environ["TG_API_HASH"])
+    # catch_up: also receive the messages sent while Sahaya was not running (Telethon drops them by default)
+    client = TelegramClient("sahaya", int(os.environ["TG_API_ID"]), os.environ["TG_API_HASH"], catch_up=True)
     calls = PyTgCalls(client)
     calls.on_update(filters.chat_update(ChatUpdate.Status.INCOMING_CALL))(on_incoming_call)
     calls.on_update(filters.stream_frame(Direction.INCOMING))(on_frames)
     calls.on_update(filters.chat_update(ChatUpdate.Status.LEFT_CALL))(on_call_ended)
     client.add_event_handler(on_message, events.NewMessage(incoming=True, func=lambda e: e.is_private))
 
+    _spawn(bot.keep_warm())  # Google token ready before anyone calls, so the greeting starts faster
     await calls.start()  # starts Telethon too, using sahaya.session
     me = await client.get_me()
     logger.info(f"Sahaya is online on Telegram as {me.first_name} — waiting for calls and messages")

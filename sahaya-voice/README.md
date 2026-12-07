@@ -76,7 +76,9 @@ Run: `.venv\Scripts\python telegram_call.py` — call the Sahaya contact from an
 During a Telegram call the caller can say **"send the details to my chat"**: `send_to_chat` sends only what they asked
 for (office card, checklist, the latest topic, or everything), built only from results found in the call. Sinhala and
 Tamil messages are translated and checked for wrong-script letters; if the check fails, the English text is sent.
-One call at a time; a second caller is declined.
+Several people can call at the same time — up to `TG_MAX_CALLS` (default 3); each call is its own Gemini Live
+session with its own memory and quiet mode. When all lines are busy a new caller is declined. Text messages,
+voice notes and locations from many users are handled in parallel, each user with their own chat history.
 
 More on Telegram:
 - **🎤 Voice notes** (`voice_reply.py`, `chat.transcribe`): Sahaya writes down what was said (in the language actually
@@ -86,7 +88,7 @@ More on Telegram:
   reverse geocoding, ~1 s; Google Maps as fallback) → the normal office card. Coordinates are only sent to that lookup
   with a generic app name — never stored or logged.
 - **📞 "Call me back"**: the chat agent has a `call_me_back` tool on Telegram only. Sahaya calls the user (rings for
-  30 s); at most one call-back per user per 10 minutes and never during another call. Outgoing calls from an automated
+  30 s); at most one call-back per user per 10 minutes and only when a call line is free. Outgoing calls from an automated
   account carry a higher risk of Telegram limits — use only when the user asks. If the user's Telegram privacy
   settings block calls, Sahaya explains how to allow them (Settings → Privacy and Security → Calls → Everybody, or
   add Sahaya to contacts); a call that never rang doesn't start the 10-minute wait.
