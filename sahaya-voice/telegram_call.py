@@ -32,6 +32,7 @@ from pipecat.transports.base_transport import BaseTransport, TransportParams
 from pytgcalls import PyTgCalls, filters
 from pytgcalls.types import CallConfig, ChatUpdate, Device, Direction, ExternalMedia, MediaStream, RecordStream, StreamFrames
 from pytgcalls.types.raw import AudioParameters
+from pytgcalls.exceptions import CallBusy, CallDeclined, CallDiscarded, TimedOutAnswer
 from telethon import TelegramClient, events
 from telethon.tl.types import DocumentAttributeAudio
 
@@ -165,8 +166,9 @@ def _spawn(coro):
     task.add_done_callback(_tasks.discard)
 
 
-async def _connect(chat_id: int, outgoing: bool = False) -> bool:
-    """Answer an incoming call, or place a call-back, and run the Sahaya voice pipeline on it."""
+async def _connect(chat_id: int, outgoing: bool = False) -> Exception | None:
+    """Answer an incoming call, or place a call-back, and run the Sahaya voice pipeline on it.
+    Returns None when connected, or the error that stopped the call."""
     transport = TelegramCallTransport(calls, chat_id)
     active[chat_id] = transport
     params = AudioParameters(CALL_RATE, 1)
@@ -182,9 +184,9 @@ async def _connect(chat_id: int, outgoing: bool = False) -> bool:
             await calls.leave_call(chat_id)
         except Exception:
             pass
-        return False
+        return e
     _spawn(_run_call(transport))
-    return True
+    return None
 
 
 async def on_incoming_call(_, update: ChatUpdate):
@@ -203,7 +205,8 @@ async def on_incoming_call(_, update: ChatUpdate):
 # ---------- "call me back" ----------
 CALLBACK_RING_SECS = 30          # give up if the user doesn't pick up
 CALLBACK_COOLDOWN_SECS = 600     # at most one call-back per user per 10 minutes (keeps the account safe from spam limits)
-_last_callback: dict[int, float] = {}
+_last_callback: dict[int, float] = {}   # only calls that actually rang count
+
 
 
 def _callback_tool(user_id: int):
@@ -252,8 +255,12 @@ def _form_tool(chat_id: int):
 async def _place_callback(user_id: int):
     await asyncio.sleep(2)  # let the "calling you now" message arrive first
     logger.info(f"Calling back …{str(user_id)[-4:]}")
-    if not await _connect(user_id, outgoing=True):
-        await client.send_message(user_id, "I couldn't reach you. You can call me anytime with the 📞 button.")
+    error = await _connect(user_id, outgoing=True)
+    if error is None:
+        return
+    if not isinstance(error, (TimedOutAnswer, CallDeclined, CallBusy, CallDiscarded)):
+        _last_callback.pop(user_id, None)  # it never rang: don't make the user wait 10 minutes to try again
+    await client.send_message(user_id, "I couldn't reach you. You can call me anytime with the 📞 button.")
 
 
 async def _run_call(transport: TelegramCallTransport):
