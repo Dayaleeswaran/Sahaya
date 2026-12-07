@@ -1,6 +1,8 @@
+from base64 import b64encode
 from contextlib import asynccontextmanager
 
 from fastapi import APIRouter, HTTPException, Request, Response
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from python_multipart.exceptions import MultipartParseError
 from starlette.datastructures import UploadFile
@@ -95,11 +97,16 @@ async def check_photos(request: Request, response: Response) -> dict:
 
 
 @router.post("/prefill", response_class=Response)
-async def render_form(body: PrefillRequest) -> Response:
+async def render_form(body: PrefillRequest, request: Request) -> Response:
     try:
         result = await create_pdf(body.service_id, body.fields)
     except VisionError as error:
         raise HTTPException(error.status, str(error), headers=_NO_STORE) from None
+    if request.headers.get("accept") == "application/json":
+        return JSONResponse(
+            {"pdf": b64encode(result.data).decode("ascii"), "filename": result.filename, "kind": result.kind},
+            headers=_NO_STORE,
+        )
     return Response(
         result.data,
         media_type="application/pdf",

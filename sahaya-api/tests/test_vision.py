@@ -1,6 +1,7 @@
 import io
 import tempfile
 import unittest
+from base64 import b64decode
 from pathlib import Path
 from unittest.mock import patch
 
@@ -72,6 +73,10 @@ class VisionApiTests(unittest.TestCase):
             self.assertIn("review sheet", pdf[0].get_text().lower())
             self.assertIn("Sample Citizen", pdf[0].get_text())
         self.assertEqual(response.headers["Cache-Control"], "no-store")
+        browser = self.client.post("/api/vision/prefill", json=request, headers={"Accept": "application/json"})
+        self.assertEqual(browser.json()["kind"], "review-sheet")
+        self.assertTrue(b64decode(browser.json()["pdf"]).startswith(b"%PDF"))
+        self.assertEqual(browser.headers["Cache-Control"], "no-store")
 
         templates = self.root / "vision" / "forms"
         templates.mkdir(parents=True)

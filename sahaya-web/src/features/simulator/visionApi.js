@@ -22,19 +22,19 @@ export async function analyzeImages(mode, files, language, serviceId, signal) {
 export async function createFormPdf(serviceId, fields, signal) {
   const response = await request('prefill', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
     body: JSON.stringify({ service_id: serviceId, fields }),
     signal,
   })
-  if (!response.headers.get('Content-Type')?.includes('application/pdf')) {
+  const { pdf, kind, filename } = await response.json()
+  if (typeof pdf !== 'string' || !pdf || !['filled-form', 'review-sheet'].includes(kind)) {
     throw new Error('Sahaya did not return a PDF. Try again.')
   }
-  const filled = response.headers.get('X-Sahaya-PDF-Kind') === 'filled-form'
-  const disposition = response.headers.get('Content-Disposition') ?? ''
-  const filename = /filename="?([a-z\d_-]+\.pdf)"?/i.exec(disposition)?.[1]
+  const filled = kind === 'filled-form'
+  const bytes = Uint8Array.from(atob(pdf), (character) => character.charCodeAt(0))
   return {
-    blob: await response.blob(),
+    blob: new Blob([bytes], { type: 'application/pdf' }),
     filled,
-    filename: filename ?? (filled ? 'filled-form.pdf' : 'review-sheet.pdf'),
+    filename: /^[a-z\d_-]+\.pdf$/i.test(filename) ? filename : `${kind}.pdf`,
   }
 }
