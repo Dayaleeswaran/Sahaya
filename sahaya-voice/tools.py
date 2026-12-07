@@ -1,8 +1,7 @@
 """Shared tool contract for Sahaya (voice and chat use the same functions).
 
-STUB DATA: every record below is a SAMPLE for the prototype. Replace it with
-officer-approved records from the knowledge base (Sasi) before any real use.
-Do not treat these steps or documents as official requirements.
+Service records come from the knowledge base (kb.py, kb/records.json): written from official government pages and
+approved by a person before use. Drafts are labelled as "not yet checked by an officer".
 """
 
 import asyncio
@@ -18,85 +17,27 @@ from pipecat.adapters.llm.schemas.function_schema import FunctionSchema
 from pipecat.adapters.llm.schemas.tools_schema import ToolsSchema
 from pipecat.services.llm_service import FunctionCallParams
 
+import forms
+import kb
 from office import find_office
 
-SAMPLE_RECORDS = {
-    "nic_replacement": {
-        "service": "Replace a lost National Identity Card (NIC)",
-        "keywords": ["nic", "identity card", "id card", "හැඳුනුම්පත", "அடையாள அட்டை", "lost"],
-        "steps": [
-            "Report the lost card at your local police station and keep the police report.",
-            "Get the application form and have it certified by your Grama Niladhari.",
-            "Hand in the application at your Divisional Secretariat with the documents below.",
-        ],
-        "documents": [
-            "Police report about the lost NIC",
-            "Birth certificate (original or certified copy)",
-            "Recent photographs as stated on the application form",
-            "Grama Niladhari certification on the form",
-        ],
-        "office": "Divisional Secretariat (forwarded to the Department for Registration of Persons)",
-        "source": "SAMPLE record — awaiting officer approval",
-    },
-    "birth_certificate_copy": {
-        "service": "Get a copy of a birth certificate",
-        "keywords": ["birth", "certificate", "උප්පැන්න", "பிறப்பு"],
-        "steps": [
-            "Fill in the request form for a certified copy.",
-            "Submit it at the Divisional Secretariat where the birth was registered.",
-        ],
-        "documents": [
-            "Name, date and place of birth",
-            "Parents' names as registered",
-            "Your NIC",
-        ],
-        "office": "Divisional Secretariat (Registrar of Births)",
-        "source": "SAMPLE record — awaiting officer approval",
-    },
-    "business_registration": {
-        "service": "Register a sole-proprietor business",
-        "keywords": ["business", "registration", "ව්‍යාපාර", "வணிக"],
-        "steps": [
-            "Check the business name is available at the Divisional Secretariat.",
-            "Fill in the business registration form.",
-            "Submit the form with the documents below.",
-        ],
-        "documents": [
-            "Owner's NIC",
-            "Proof of business address",
-            "Grama Niladhari certificate for the business premises",
-        ],
-        "office": "Divisional Secretariat",
-        "source": "SAMPLE record — awaiting officer approval",
-    },
-}
-
-
-def search_gov_kb(query: str, lang: str = "en") -> dict:
-    """Find the approved Sri Lankan government service record (steps, documents, office, source) for a question.
-
-    Always call this before stating any requirement. Shared by voice and WhatsApp chat.
+async def search_gov_kb(query: str, lang: str = "en") -> dict:
+    """Find the Sri Lankan government service record (steps, documents, fees, where to apply, official source) for a
+    question. Always call this before stating any requirement, document, fee or time. Shared by voice and chat.
 
     Args:
-        query: The citizen's need in short English, e.g. "lost NIC replacement".
+        query: The citizen's need in short English, e.g. "lost NIC replacement" or "damaged NIC".
         lang: Language the citizen is using: "si" (Sinhala), "ta" (Tamil) or "en" (English).
     """
-    q = query.lower()
-    for key, record in SAMPLE_RECORDS.items():
-        if any(k.lower() in q for k in record["keywords"]):
-            return {"found": True, "record_id": key, **{k: v for k, v in record.items() if k != "keywords"}}
-    return {
-        "found": False,
-        "message": "No approved record for this question. Refer the caller to their Divisional Secretariat.",
-    }
+    return await kb.search(query, lang)
 
 
 async def _search_gov_kb_handler(params: FunctionCallParams, ctx: "CallContext | None" = None):
     query = params.arguments.get("query", "")
     lang = params.arguments.get("lang", "en")
-    result = search_gov_kb(query, lang)
+    result = await search_gov_kb(query, lang)
     logger.info(f"search_gov_kb(query={query!r}, lang={lang!r}) -> found={result['found']}")
-    if ctx is not None and result.get("found"):
+    if ctx is not None and result.get("record_id"):
         ctx.remember("service", result["record_id"], result)  # remembered for "send the details to my chat"
     await params.result_callback(result)
 
@@ -186,6 +127,7 @@ TOOLS = ToolsSchema(standard_tools=[search_gov_kb_schema, find_office_schema])
 @dataclass
 class CallContext:
     send: Callable[[str], Awaitable[None]] | None = None  # set only for channels that can message the caller
+    send_file: Callable[[bytes, str, str], Awaitable[None]] | None = None  # (pdf, file name, caption) — official forms
     services: dict = field(default_factory=dict)          # record_id -> search_gov_kb result
     offices: dict = field(default_factory=dict)           # office name -> find_office result
     order: list = field(default_factory=list)             # ("service"|"office", key), most recent last
@@ -230,9 +172,16 @@ def format_details(ctx: CallContext) -> str:
         if s.get("documents"):
             lines.append("Documents:")
             lines += [f"• {d}" for d in s["documents"]]
-        if s.get("office"):
-            lines.append(f"Office: {s['office']}")
-        lines.append(f"Source: {s.get('source')}")
+        for label, key in (("Fees", "fees"), ("Where to apply", "where_to_apply"), ("Time", "processing_time")):
+            if s.get(key):
+                lines.append(f"{label}: {s[key]}")
+        for f in s.get("forms") or []:
+            lines.append(f"📄 Form: {f['name']} — {f['url']}")
+        lines.append(f"Source: {s.get('source_title') or 'official website'} — {s.get('source_url') or ''}".rstrip(" —"))
+        if s.get("status") == "approved":
+            lines.append("✅ Approved by Sahaya officer")
+        else:
+            lines.append("From the official website; not yet checked by an officer.")
         parts.append("\n".join(lines))
     return "\n\n".join(parts)
 
@@ -331,4 +280,46 @@ def make_tools(ctx: CallContext) -> ToolsSchema:
             required=["what", "lang"],
             handler=send,
         ))
+    if ctx.send is not None and ctx.send_file is not None:
+        async def form(params):
+            await _send_form_handler(params, ctx)
+
+        tools.append(FunctionSchema(
+            name="send_form",
+            description=(
+                "Send the official application form (PDF from the government website, with its official link) to the "
+                "caller's chat. Call it when the caller asks for the form or a copy of the form. Only works for a "
+                "service found with search_gov_kb in this call."
+            ),
+            properties={
+                "record_id": {"type": "string",
+                              "description": "record_id from search_gov_kb. Leave empty for the last service discussed."},
+                "which": {"type": "string",
+                          "description": "Which form, if the caller named one (e.g. 'translation'). Empty = all."},
+            },
+            required=[],
+            handler=form,
+        ))
     return ToolsSchema(standard_tools=tools)
+
+
+async def _send_form_handler(params: FunctionCallParams, ctx: CallContext):
+    record_id = params.arguments.get("record_id") or next(
+        (key for kind, key in reversed(ctx.order) if kind == "service"), "")
+    record, available = forms.forms_of(record_id)
+    if record is None:
+        result = {"sent": False, "reason": "No service has been found in this call yet. Ask what they need and call "
+                                           "search_gov_kb first."}
+    elif not available:
+        result = {"sent": False, "reason": "This service has no downloadable form on the official website; the form "
+                                           "is given at the office."}
+    else:
+        picked = forms.choose(available, params.arguments.get("which", ""))
+        # Downloading takes a few seconds: send in the background so the caller isn't left in silence.
+        task = asyncio.create_task(forms.send_forms(record_id, params.arguments.get("which", ""), ctx.send_file, ctx.send))
+        _background.add(task)
+        task.add_done_callback(_background.discard)
+        result = {"sending": [f["name"] for f in picked],
+                  "note": "The form is on its way to the caller's chat (PDF with the official link) and will arrive "
+                          "in a few seconds."}
+    await params.result_callback(result)

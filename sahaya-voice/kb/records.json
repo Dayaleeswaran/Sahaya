@@ -1,0 +1,758 @@
+[
+  {
+    "id": "nic_first_time",
+    "service": "Get a National Identity Card (NIC) for the first time",
+    "applies_when": "A Sri Lankan citizen who is 15 or older and has never had an NIC (first NIC, e.g. school students turning 15).",
+    "keywords": [
+      "nic",
+      "identity card",
+      "id card",
+      "first time",
+      "new nic",
+      "age 15",
+      "school",
+      "හැඳුනුම්පත",
+      "පළමු",
+      "அடையாள அட்டை",
+      "முதல்"
+    ],
+    "steps": [
+      "Every Sri Lankan citizen who is 15 or older must apply for an NIC.",
+      "Fill in the application form D.R.P/1,7,8.",
+      "Have it certified: school students by the Principal (or Parivenadhipathi); estate residents by the Estate Superintendent; everyone else by the Grama Niladhari of the area where they live, with the Divisional Secretary's counter-signature.",
+      "Hand in the application with the documents and the fee through that certifying officer.",
+      "The card is sent to you by post. For faster service, use the One Day Service (see where to apply)."
+    ],
+    "documents": [
+      "Completed application form D.R.P/1,7,8",
+      "Birth certificate, or a birth register extract certified by the Additional District Registrar",
+      "ICAO-standard photograph taken within the last 6 months",
+      "Receipt for the application fee",
+      "Only if they apply to you: probable age certificate or register search results (no birth certificate); citizenship or dual citizenship certificate; marriage certificate (to use the husband's name); declaration form D.R.P/OP/02/03 if applying late"
+    ],
+    "fees": "Rs. 200 for a first NIC (DRP One Day Service fee list). One Day Service: Rs. 2,000 extra. Penalty of Rs. 2,500 if you did not apply within one year of turning 15. Fees are paid through the certifying officer.",
+    "where_to_apply": "Through your certifying officer (school Principal, Grama Niladhari with the Divisional Secretary's counter-signature, or Estate Superintendent). One Day Service: Department for Registration of Persons Head Office, Battaramulla (Terminal D, 9th floor, 7.30 am to 12.30 pm) or the Galle provincial office — bring the original documents.",
+    "processing_time": "Normal service: sent by post; the DRP FAQ says usually within 3 months. One Day Service: same day.",
+    "office": "Grama Niladhari / school Principal, and the Divisional Secretariat (Department for Registration of Persons)",
+    "forms": [
+      {
+        "name": "Application for a National Identity Card",
+        "number": "D.R.P/1,7,8",
+        "url": "https://drp.gov.lk/en/assets/formats/application.pdf"
+      }
+    ],
+    "source_title": "Department for Registration of Persons — Obtaining the NIC (for the first time)",
+    "source_url": "https://drp.gov.lk/en/normal.php",
+    "drafted_on": "2026-12-07",
+    "verified_on": "2026-12-07",
+    "verified_by": "Sahaya officer",
+    "status": "approved"
+  },
+  {
+    "id": "nic_lost",
+    "service": "Replace a lost National Identity Card (NIC)",
+    "applies_when": "The NIC is lost, missing or stolen. (For a damaged, worn or unreadable card, see nic_damaged.)",
+    "keywords": [
+      "nic",
+      "identity card",
+      "id card",
+      "lost",
+      "missing",
+      "stolen",
+      "හැඳුනුම්පත",
+      "නැති",
+      "அடையாள அட்டை",
+      "தொலைந்த"
+    ],
+    "steps": [
+      "Report the loss at your nearest police station straight away and get the police complaint (original copy).",
+      "Fill in the application form D.R.P/1,7,8.",
+      "Have it certified by your Grama Niladhari (the Estate Superintendent if you live on an estate). The Divisional Secretary must counter-sign.",
+      "Hand in the application with the documents and the fee through the certifying officer.",
+      "The card is sent to you by registered post. For faster service, use the One Day Service (see where to apply)."
+    ],
+    "documents": [
+      "Completed application form D.R.P/1,7,8",
+      "Original copy of the police complaint about the lost card",
+      "Birth certificate, or a birth register extract certified by the Additional District Registrar",
+      "ICAO-standard photograph taken within the last 6 months",
+      "Receipt for the application fee"
+    ],
+    "fees": "Rs. 1,000 for a new card in place of a lost card, plus Rs. 140 registered post (from 05.02.2026). One Day Service: Rs. 2,000 extra. Fees are paid through the certifying officer.",
+    "where_to_apply": "Through your Grama Niladhari (or Estate Superintendent), with the Divisional Secretary's counter-signature. One Day Service: Department for Registration of Persons Head Office (Terminal D, 9th floor, 7.30 am to 12.30 pm) or the Galle provincial office — bring the original documents.",
+    "processing_time": "Normal service: sent by post; the DRP FAQ says usually within 3 months. One Day Service: same day.",
+    "office": "Grama Niladhari and Divisional Secretariat (Department for Registration of Persons)",
+    "forms": [
+      {
+        "name": "Application for a National Identity Card",
+        "number": "D.R.P/1,7,8",
+        "url": "https://drp.gov.lk/en/assets/formats/application.pdf"
+      }
+    ],
+    "source_title": "Department for Registration of Persons — Obtaining the NIC",
+    "source_url": "https://drp.gov.lk/en/normal.php",
+    "drafted_on": "2026-12-07",
+    "verified_on": "2026-12-07",
+    "verified_by": "Sahaya officer",
+    "status": "approved"
+  },
+  {
+    "id": "nic_damaged",
+    "service": "Replace a damaged, worn or unreadable National Identity Card (NIC)",
+    "applies_when": "The NIC is damaged, torn, wet, faded, worn out, or the details are deleted or unreadable. No police report is needed. (For a lost card, see nic_lost.)",
+    "keywords": [
+      "nic",
+      "identity card",
+      "id card",
+      "damaged",
+      "torn",
+      "broken",
+      "faded",
+      "wet",
+      "unreadable",
+      "amend",
+      "හැඳුනුම්පත",
+      "කැඩුණු",
+      "அடையாள அட்டை",
+      "சேதம்"
+    ],
+    "steps": [
+      "No police report is needed for a damaged card.",
+      "Fill in the application form D.R.P/1,7,8.",
+      "Have it certified by the Grama Niladhari of the area where you live (the Estate Superintendent if you live on an estate). The Divisional Secretary must counter-sign.",
+      "Hand in the application with your old card, the documents and the fee through the certifying officer.",
+      "The new card is sent to you by registered post. For faster service, use the One Day Service (see where to apply)."
+    ],
+    "documents": [
+      "Completed application form D.R.P/1,7,8",
+      "Your previously used (damaged) National Identity Card",
+      "Birth certificate, or a birth register extract certified by the Additional District Registrar",
+      "ICAO-standard photograph taken within the last 6 months",
+      "Receipt for the application fee"
+    ],
+    "fees": "Rs. 500 for an amended card, plus Rs. 140 registered post (from 05.02.2026). One Day Service: Rs. 2,000 extra. Fees are paid through the certifying officer.",
+    "where_to_apply": "Through your Grama Niladhari (or Estate Superintendent), with the Divisional Secretary's counter-signature. One Day Service: Department for Registration of Persons Head Office (Terminal D, 9th floor, 7.30 am to 12.30 pm) or the Galle provincial office — bring the original documents.",
+    "processing_time": "Normal service: sent by post; the DRP FAQ says usually within 3 months. One Day Service: same day.",
+    "office": "Grama Niladhari and Divisional Secretariat (Department for Registration of Persons)",
+    "forms": [
+      {
+        "name": "Application for a National Identity Card",
+        "number": "D.R.P/1,7,8",
+        "url": "https://drp.gov.lk/en/assets/formats/application.pdf"
+      }
+    ],
+    "source_title": "Department for Registration of Persons — Obtaining the NIC (Amending National Identity card)",
+    "source_url": "https://drp.gov.lk/en/normal.php",
+    "drafted_on": "2026-12-07",
+    "verified_on": "2026-12-07",
+    "verified_by": "Sahaya officer",
+    "status": "approved"
+  },
+  {
+    "id": "birth_certificate_copy",
+    "service": "Get a certified copy of a birth certificate",
+    "applies_when": "You need a copy of an existing birth certificate (for school, a job, a passport, an NIC, travel, etc.), or a translation of it.",
+    "keywords": [
+      "birth",
+      "birth certificate",
+      "copy",
+      "certified copy",
+      "translation",
+      "උප්පැන්න",
+      "பிறப்பு",
+      "பிறப்புச் சான்றிதழ்"
+    ],
+    "steps": [
+      "Online: apply through the eBMD system at https://online.ebmd.rgd.gov.lk (certificates registered from 01.01.1960 to 31.12.2020).",
+      "In person: get the application form from the Registrar Division of a Divisional Secretariat (or download it from the RGD website) and fill it in.",
+      "Pay the fee at the Divisional Secretariat, or into the Registrar General's Bank of Ceylon account (Battaramulla branch, Account No. 7039827). ATM and online payments are not accepted for this.",
+      "Hand in the form (with the bank slip if you paid at the bank) at the Divisional Secretariat. By post: also include a stamped, self-addressed envelope.",
+      "For a translation (Sinhala, Tamil or English): use the translation form, with the original certificate or a certified copy, at an RGD office with translators (weekdays 9.00 am to 2.30 pm)."
+    ],
+    "documents": [
+      "Completed application form for a birth certificate",
+      "Payment receipt or bank slip",
+      "A stamped, self-addressed envelope if applying by post",
+      "For a translation: the translation form and the original certificate or a certified copy"
+    ],
+    "fees": "Rs. 120 per copy if you know the birth certificate number and registration date; Rs. 250 per copy if a records search (up to 2 years) is needed; Rs. 120 for each additional copy. Translated copy: Rs. 600 each.",
+    "where_to_apply": "The Divisional Secretariat for the place of birth; certificates already in the eBMD database can be obtained at any Divisional Secretariat, or at the 'Seva Piyasa' at Suhurupaya, Battaramulla. Online: https://online.ebmd.rgd.gov.lk",
+    "processing_time": "Not stated on the RGD page for certified copies. Translated copies: 3 working days.",
+    "office": "Divisional Secretariat (Registrar General's Department)",
+    "forms": [
+      {
+        "name": "Application for a copy of a birth certificate / search of registers",
+        "number": null,
+        "url": "https://rgd.gov.lk/web/images/pdf/birth/Application_for_birth_certificate_or_search_registeres_2017-04-25.pdf"
+      },
+      {
+        "name": "Application for a translation of a birth, marriage or death certificate",
+        "number": null,
+        "url": "https://rgd.gov.lk/web/images/pdf/bmd-translation.pdf"
+      }
+    ],
+    "source_title": "Registrar General's Department — Obtaining Copies of Birth Certificates",
+    "source_url": "https://rgd.gov.lk/web/index.php/en/services/civil-registration/birth/obtain-certified-copies-translations",
+    "drafted_on": "2026-12-07",
+    "verified_on": "2026-12-07",
+    "verified_by": "Sahaya officer",
+    "status": "approved"
+  },
+  {
+    "id": "marriage_certificate_copy",
+    "service": "Get a certified copy of a marriage certificate",
+    "applies_when": "You need a copy of an existing marriage certificate (for a passport, a name change, a visa, etc.), or a translation of it.",
+    "keywords": [
+      "marriage",
+      "marriage certificate",
+      "copy",
+      "certified copy",
+      "translation",
+      "විවාහ",
+      "திருமண",
+      "திருமணச் சான்றிதழ்"
+    ],
+    "steps": [
+      "Online: apply through the eBMD system at https://online.ebmd.rgd.gov.lk (marriages registered from 01.01.1960 to 31.12.2023).",
+      "In person: get the application form from the District Registrar Division (or download it from the RGD website) and fill it in.",
+      "Pay the fee at the Divisional Secretariat, or into the Registrar General's Bank of Ceylon account (Battaramulla branch, Account No. 7039827). ATM and online payments are not accepted for this.",
+      "Hand in the form (with the bank slip if you paid at the bank) at the Divisional Secretariat. By post: also include a stamped, self-addressed envelope.",
+      "For a translation (Sinhala, Tamil or English): use the translation form, with the original certificate or a certified copy, at an RGD office with translators (weekdays 9.00 am to 2.30 pm)."
+    ],
+    "documents": [
+      "Completed application form for a marriage certificate",
+      "Payment receipt or bank slip",
+      "A stamped, self-addressed envelope if applying by post",
+      "For a translation: the translation form and the original certificate or a certified copy"
+    ],
+    "fees": "Rs. 120 per copy if you know the certificate number, registration division and date; Rs. 250 per copy if a records search (up to 2 years) is needed; Rs. 120 for each additional copy. Translated copy: Rs. 600 each.",
+    "where_to_apply": "The Divisional Secretariat for the place where the marriage took place; certificates already in the database can be obtained at any nearby Divisional Secretariat. Online: https://online.ebmd.rgd.gov.lk",
+    "processing_time": "Not stated on the RGD page for certified copies. Translated copies: 3 working days (no one-day service).",
+    "office": "Divisional Secretariat (Registrar General's Department)",
+    "forms": [
+      {
+        "name": "Application for a copy of a marriage certificate",
+        "number": null,
+        "url": "https://rgd.gov.lk/web/images/pdf/marriage/b121.pdf"
+      },
+      {
+        "name": "Application for a translation of a birth, marriage or death certificate",
+        "number": null,
+        "url": "https://rgd.gov.lk/web/images/pdf/bmd-translation.pdf"
+      }
+    ],
+    "source_title": "Registrar General's Department — Obtaining Copies of Marriage Certificates",
+    "source_url": "https://rgd.gov.lk/web/index.php/en/services/civil-registration/marriage/obtain-certified-copies-translations",
+    "drafted_on": "2026-12-07",
+    "verified_on": "2026-12-07",
+    "verified_by": "Sahaya officer",
+    "status": "approved"
+  },
+  {
+    "id": "death_certificate_copy",
+    "service": "Get a certified copy of a death certificate",
+    "applies_when": "You need a copy of an existing death certificate (for inheritance, pensions, banks, insurance, etc.), or a translation of it.",
+    "keywords": [
+      "death",
+      "death certificate",
+      "copy",
+      "certified copy",
+      "translation",
+      "මරණ",
+      "இறப்பு",
+      "மரணச் சான்றிதழ்"
+    ],
+    "steps": [
+      "Online: apply through the eBMD system at https://online.ebmd.rgd.gov.lk (deaths registered from 01.01.1960 to 31.12.2020).",
+      "In person: get the application form (or download it from the RGD website) and fill it in.",
+      "Pay the fee at the Divisional Secretariat, or into the Registrar General's Bank of Ceylon account (Battaramulla branch, Account No. 7039827). ATM and online payments are not accepted for this.",
+      "Hand in the form (with the bank slip if you paid at the bank) at the Divisional Secretariat. By post: also include a stamped envelope with your address.",
+      "For a translation (Sinhala, Tamil or English): use the translation form, with the original certificate or a certified copy, at an RGD office with translators (weekdays 9.00 am to 2.30 pm)."
+    ],
+    "documents": [
+      "Completed application form for a death certificate",
+      "Payment receipt or bank slip",
+      "A stamped envelope with your address if applying by post",
+      "For a translation: the translation form and the original certificate or a certified copy"
+    ],
+    "fees": "Rs. 120 per copy if you know the death certificate number and registration date; Rs. 250 per copy if a records search (up to 2 years) is needed. Translated copy: Rs. 600 each.",
+    "where_to_apply": "The Divisional Secretariat for the place where the death occurred; certificates already in the database can be obtained at any nearby Divisional Secretariat. Online: https://online.ebmd.rgd.gov.lk",
+    "processing_time": "Not stated on the RGD page for certified copies. Translated copies: 3 working days (no one-day service).",
+    "office": "Divisional Secretariat (Registrar General's Department)",
+    "forms": [
+      {
+        "name": "Application for a copy of a death certificate",
+        "number": null,
+        "url": "https://rgd.gov.lk/web/images/pdf/death/b63a.pdf"
+      },
+      {
+        "name": "Application for a translation of a birth, marriage or death certificate",
+        "number": null,
+        "url": "https://rgd.gov.lk/web/images/pdf/bmd-translation.pdf"
+      }
+    ],
+    "source_title": "Registrar General's Department — Obtaining Copies of Death Certificates",
+    "source_url": "https://rgd.gov.lk/web/index.php/en/services/civil-registration/death/obtain-copies-translations",
+    "drafted_on": "2026-12-07",
+    "verified_on": "2026-12-07",
+    "verified_by": "Sahaya officer",
+    "status": "approved"
+  },
+  {
+    "id": "passport_new",
+    "service": "Get or renew a Sri Lankan passport (adult, applying in Sri Lanka)",
+    "applies_when": "A Sri Lankan citizen aged 16 or over, living in Sri Lanka, wants a first passport or a new one (renewal). Not for a lost passport (see passport_lost) or a child under 16 (see passport_child).",
+    "keywords": [
+      "passport",
+      "travel document",
+      "renew passport",
+      "new passport",
+      "immigration",
+      "online passport",
+      "ගමන් බලපත්‍ර",
+      "පාස්පෝට්",
+      "கடவுச்சீட்டு",
+      "பாஸ்போர்ட்"
+    ],
+    "steps": [
+      "Online (age 16 or over): apply at https://www.immigration.gov.lk in English. Upload JPEG scans (under 5 MB each) of your NIC, birth certificate and, if it applies, marriage certificate. You need a mobile number and an email address.",
+      "Choose where to give your fingerprints: the Immigration Head Office, a Regional Office, or a DRP unit at a nominated Divisional Secretariat. Pay online by card, or choose 'Pay at bank' and pay at a Bank of Ceylon branch with the printed receipt.",
+      "Wait for the SMS with your date and time. Do not go before you get it. Then go with the original documents for your fingerprints, signature and photo.",
+      "Or in person: get the application form (Head Office, Regional Offices, your Divisional Secretariat, or download it), have your photo taken at an authorised photo studio, and hand it in at the Head Office in Battaramulla or a Regional Office (Kandy, Matara, Vavuniya, Kurunegala, Jaffna).",
+      "Online applications: the passport is sent by registered post (normal) or courier (urgent); the department pays the postage."
+    ],
+    "documents": [
+      "National Identity Card (original and a photocopy)",
+      "Birth certificate (original and a photocopy)",
+      "Your current passport, if you have one (with a copy of the bio-data page)",
+      "Marriage certificate, if your name changed after marriage",
+      "Photo studio acknowledgement (in-person applications), or the SMS with your date and time (online applications)",
+      "If it applies: professional/educational and service certificates, dual citizenship certificate"
+    ],
+    "fees": "Normal service Rs. 10,000; urgent service Rs. 20,000. Rs. 350 if your photo is taken at a DS-DRP unit (online applications).",
+    "where_to_apply": "Department of Immigration and Emigration Head Office, 'Suhurupaya', Battaramulla, or a Regional Office (Kandy, Matara, Vavuniya, Kurunegala, Jaffna). Online applicants give fingerprints at the Head Office, a Regional Office or a nominated Divisional Secretariat DRP unit. Hotline: 1962.",
+    "processing_time": "Normal service: 30 working days. Urgent service: same day at the office (online urgent: about 3 days after your fingerprints).",
+    "office": "Department of Immigration and Emigration",
+    "forms": [
+      {
+        "name": "Passport (travel document) application form",
+        "number": null,
+        "url": "https://www.immigration.gov.lk/content/files/applications/passport_application.pdf"
+      }
+    ],
+    "source_title": "Department of Immigration and Emigration — Issue of Passports, and Instructions to Apply Online for a Passport",
+    "source_url": "https://www.immigration.gov.lk/pages_e.php?id=8",
+    "other_sources": [
+      "https://immigration.gov.lk/content/files/guidelines/Instructions for Online TD - Local Applicants -english_3.pdf"
+    ],
+    "drafted_on": "2026-12-07",
+    "verified_on": "2026-12-07",
+    "verified_by": "Sahaya officer",
+    "status": "approved"
+  },
+  {
+    "id": "passport_child",
+    "service": "Get a passport for a child under 16",
+    "applies_when": "A passport for a child (minor) under 16 years old. Children can no longer be added to a parent's passport.",
+    "keywords": [
+      "passport",
+      "child",
+      "children",
+      "baby",
+      "minor",
+      "under 16",
+      "kid",
+      "ළමා",
+      "දරුවා",
+      "குழந்தை",
+      "பிள்ளை"
+    ],
+    "steps": [
+      "Children can no longer be added to a parent's passport; each child needs their own.",
+      "Get the passport application form (Head Office, Regional Offices, your Divisional Secretariat, or download it) and have the child's photo taken at an authorised photo studio.",
+      "Both parents or the legal guardian must come with the child to the Head Office in Battaramulla or a Regional Office (Kandy, Matara, Vavuniya, Kurunegala, Jaffna).",
+      "Choose 3-year or 10-year validity, and normal or urgent service."
+    ],
+    "documents": [
+      "Child's birth certificate (original and a photocopy)",
+      "Photo studio acknowledgement",
+      "Parents' passports with photocopies (or their NICs if they have no passport)",
+      "Parents' consent letter",
+      "The child's current passport, if any",
+      "Adopted children: certificate of adoption, the court order and a letter from the Commissioner of Probation and Child Care"
+    ],
+    "fees": "3-year validity: Rs. 3,000 normal, Rs. 9,000 urgent. 10-year validity: Rs. 10,000 normal, Rs. 20,000 urgent.",
+    "where_to_apply": "Department of Immigration and Emigration Head Office, 'Suhurupaya', Battaramulla, or a Regional Office (Kandy, Matara, Vavuniya, Kurunegala, Jaffna). Hotline: 1962.",
+    "processing_time": "Normal service: 30 working days. Urgent service: same day.",
+    "office": "Department of Immigration and Emigration",
+    "forms": [
+      {
+        "name": "Passport (travel document) application form",
+        "number": null,
+        "url": "https://www.immigration.gov.lk/content/files/applications/passport_application.pdf"
+      }
+    ],
+    "source_title": "Department of Immigration and Emigration — Issue of Passports (Minors)",
+    "source_url": "https://www.immigration.gov.lk/pages_e.php?id=8",
+    "drafted_on": "2026-12-07",
+    "verified_on": "2026-12-07",
+    "verified_by": "Sahaya officer",
+    "status": "approved"
+  },
+  {
+    "id": "passport_lost",
+    "service": "Report a lost or stolen passport and get a new one",
+    "applies_when": "Your Sri Lankan passport is lost or stolen (in Sri Lanka). (For a normal renewal, see passport_new.)",
+    "keywords": [
+      "passport",
+      "lost passport",
+      "stolen passport",
+      "missing passport",
+      "ගමන් බලපත්‍රය නැති",
+      "පාස්පෝට් නැති",
+      "கடவுச்சீட்டு தொலைந்த",
+      "பாஸ்போர்ட் காணவில்லை"
+    ],
+    "steps": [
+      "Report the loss to the Immigration hotline on 011 210 1533 (8.30 am to 4.00 pm, Monday to Friday, except government holidays).",
+      "Make a complaint at your local police station as soon as possible and get the original police complaint. It must include the lost passport's number; if you don't know it, the Head Office or a Regional Office can give it to you.",
+      "The police send the details to the Department, and the lost passport is cancelled. It can never be used for travel again, even if you find it.",
+      "Apply for a new passport in person at the Immigration Head Office or a Regional Office (online applications are not allowed for a lost passport), with the documents for a new passport plus the police complaint.",
+      "If you find the old passport later, hand it in to the Department."
+    ],
+    "documents": [
+      "Original police complaint with the lost passport number",
+      "The documents for a new passport: NIC, birth certificate (originals and photocopies), photo studio acknowledgement, marriage certificate if your name changed",
+      "If it was lost abroad: the temporary travel document you used to come back, with a photocopy"
+    ],
+    "fees": "The normal passport fee plus a fine: Rs. 20,000 if the passport was lost within one year of being issued, Rs. 15,000 if lost after one year (the page says this applies if the passport had not expired).",
+    "where_to_apply": "Department of Immigration and Emigration Head Office, 'Suhurupaya', Battaramulla, or a Regional Office (Kandy, Matara, Vavuniya, Kurunegala, Jaffna). Lost-passport hotline: 011 210 1533.",
+    "processing_time": null,
+    "office": "Department of Immigration and Emigration",
+    "forms": [
+      {
+        "name": "Passport (travel document) application form",
+        "number": null,
+        "url": "https://www.immigration.gov.lk/content/files/applications/passport_application.pdf"
+      }
+    ],
+    "source_title": "Department of Immigration and Emigration — Lost or stolen passport, and Issue of Passports",
+    "source_url": "https://www.immigration.gov.lk/pages_e.php?id=12",
+    "other_sources": [
+      "https://www.immigration.gov.lk/pages_e.php?id=8",
+      "https://immigration.gov.lk/content/files/guidelines/Instructions for Online TD - Local Applicants -english_3.pdf"
+    ],
+    "drafted_on": "2026-12-07",
+    "verified_on": "2026-12-07",
+    "verified_by": "Sahaya officer",
+    "status": "approved"
+  },
+  {
+    "id": "driving_licence_new",
+    "service": "Get a driving licence for the first time (light vehicles)",
+    "applies_when": "You want your first driving licence or a learner's permit (for example a car, three-wheeler or motorcycle). Not for renewing or replacing a licence.",
+    "keywords": [
+      "driving licence",
+      "driving license",
+      "learner",
+      "learners permit",
+      "L permit",
+      "written test",
+      "trial",
+      "car",
+      "bike",
+      "රියදුරු බලපත්‍ර",
+      "ලයිසන්",
+      "ஓட்டுநர் உரிமம்",
+      "லைசென்ஸ்"
+    ],
+    "steps": [
+      "When you are 17 or older, register and sit the written test.",
+      "If you pass, you get a learner's permit valid for up to 18 months, so you can practise driving.",
+      "Get an Aptitude Medical Certificate from the National Transport Medical Institute (it must be less than 6 months old).",
+      "When you are 18 or older and at least 3 months have passed since the learner's permit, take the practical (driving) test. You must pass it.",
+      "Go in person. The online method is at the Werahera head office and the Kurunegala, Hambantota, Gampaha (and Negombo), Anuradhapura, Kalutara, Jaffna and Monaragala district offices; other district offices use the offline method.",
+      "Heavy vehicles: you must have held a light-vehicle licence (B or B1) for 2 years, be 20 for the written test and 21 for the practical test, and meet the height rules."
+    ],
+    "documents": [
+      "National Identity Card, or a valid passport with your NIC number",
+      "Original birth certificate (for a first licence)",
+      "Aptitude Medical Certificate from the National Transport Medical Institute (less than 6 months old)",
+      "Two passport-size black-and-white photos with a white background (only at offline offices; online offices take the photo)"
+    ],
+    "fees": "Learner's permit and new licence: Rs. 2,500 for one vehicle class, Rs. 3,000 for two, Rs. 3,500 for three or more (same day service: Rs. 3,500 / 4,000 / 4,500). Re-sitting the written test Rs. 500; the practical test Rs. 1,000. L plates: Rs. 1,000 (11\" x 9\") or Rs. 500 (5\" x 4\"). Postage Rs. 225.",
+    "where_to_apply": "Department of Motor Traffic: Werahera head office or a district office (see the steps). Appointments: https://dmtappointments.dmt.gov.lk/. DMT phone: +94 11 2033333.",
+    "processing_time": null,
+    "office": "Department of Motor Traffic",
+    "forms": [],
+    "source_title": "Department of Motor Traffic — New Driving Licence, and Charges for Services",
+    "source_url": "https://dmt.gov.lk/driving-licence/new-driving-licence",
+    "other_sources": [
+      "https://dmt.gov.lk/driving-licence/charges-for-services"
+    ],
+    "drafted_on": "2026-12-07",
+    "verified_on": "2026-12-07",
+    "verified_by": "Sahaya officer",
+    "status": "approved"
+  },
+  {
+    "id": "driving_licence_renewal",
+    "service": "Renew (extend the validity of) a driving licence",
+    "applies_when": "Your driving licence is expiring or has expired and you want to renew it.",
+    "keywords": [
+      "driving licence",
+      "driving license",
+      "renew",
+      "renewal",
+      "expired",
+      "extend",
+      "medical",
+      "රියදුරු බලපත්‍ර",
+      "අලුත් කිරීම",
+      "ஓட்டுநர் உரிமம்",
+      "புதுப்பித்தல்"
+    ],
+    "steps": [
+      "Get a medical fitness certificate from the National Transport Medical Institute (it must be less than 6 months old).",
+      "Take your current licence, your NIC (or a valid passport with your NIC number) and the medical certificate to the Department of Motor Traffic.",
+      "Pay the renewal fee (normal or same day service)."
+    ],
+    "documents": [
+      "Your current driving licence",
+      "National Identity Card, or a valid passport with your NIC number",
+      "Medical fitness certificate from the National Transport Medical Institute (less than 6 months old)"
+    ],
+    "fees": "Rs. 2,800 for one period (same day service: Rs. 4,000). If it has lapsed for up to one year: Rs. 500 extra. Postage Rs. 225.",
+    "where_to_apply": "The renewal page does not list offices; the Department of Motor Traffic issues licences at the Werahera head office and district offices. Appointments: https://dmtappointments.dmt.gov.lk/. DMT phone: +94 11 2033333.",
+    "processing_time": null,
+    "office": "Department of Motor Traffic",
+    "forms": [],
+    "source_title": "Department of Motor Traffic — Renewal of Validity of Driving Licence, and Charges for Services",
+    "source_url": "https://dmt.gov.lk/driving-licence/renewal-of-validity-and-extension-of-driving-licence",
+    "other_sources": [
+      "https://dmt.gov.lk/driving-licence/charges-for-services"
+    ],
+    "drafted_on": "2026-12-07",
+    "verified_on": "2026-12-07",
+    "verified_by": "Sahaya officer",
+    "status": "approved"
+  },
+  {
+    "id": "driving_licence_lost_damaged",
+    "service": "Replace a lost or damaged driving licence (duplicate)",
+    "applies_when": "Your driving licence is lost, misplaced, or damaged so badly it can't be recognised.",
+    "keywords": [
+      "driving licence",
+      "driving license",
+      "lost licence",
+      "damaged licence",
+      "duplicate",
+      "රියදුරු බලපත්‍රය නැති",
+      "ලයිසන් එක නැති",
+      "ஓட்டுநர் உரிமம் தொலைந்த",
+      "லைசென்ஸ் காணவில்லை"
+    ],
+    "steps": [
+      "If it was lost, make a complaint at the police (within 6 months of losing it) and get a copy of the complaint.",
+      "Take the documents to the Department of Motor Traffic and apply for a duplicate licence.",
+      "Pay the duplicate fee (normal or same day service)."
+    ],
+    "documents": [
+      "Copy of the police complaint, made within 6 months of the loss (for a lost licence)",
+      "National Identity Card, or a valid passport with your NIC number",
+      "The damaged licence, if you still have it"
+    ],
+    "fees": "Duplicate for a lost licence: Rs. 7,800 (same day Rs. 9,000). Duplicate for other reasons (e.g. damaged): Rs. 2,800 (same day Rs. 4,000). If the licence has lapsed for up to one year: Rs. 500 extra. Postage Rs. 225.",
+    "where_to_apply": "Department of Motor Traffic (Werahera head office or a district office). Appointments: https://dmtappointments.dmt.gov.lk/. DMT phone: +94 11 2033333.",
+    "processing_time": null,
+    "office": "Department of Motor Traffic",
+    "forms": [],
+    "source_title": "Department of Motor Traffic — Lost or Damaged Licence, and Charges for Services",
+    "source_url": "https://dmt.gov.lk/driving-licence/lost-or-damaged-licence",
+    "other_sources": [
+      "https://dmt.gov.lk/driving-licence/charges-for-services"
+    ],
+    "drafted_on": "2026-12-07",
+    "verified_on": "2026-12-07",
+    "verified_by": "Sahaya officer",
+    "status": "approved"
+  },
+  {
+    "id": "vehicle_ownership_transfer",
+    "service": "Transfer the ownership of a vehicle (buying or selling a vehicle)",
+    "applies_when": "You bought or sold a registered vehicle (car, motorcycle, three-wheeler, lorry, etc.) and the owner's name must be changed.",
+    "keywords": [
+      "vehicle",
+      "transfer",
+      "ownership",
+      "sell",
+      "buy",
+      "car",
+      "bike",
+      "three wheeler",
+      "MTA 6",
+      "වාහන",
+      "අයිතිය පැවරීම",
+      "வாகனம்",
+      "உரிமை மாற்றம்"
+    ],
+    "steps": [
+      "Get the MTA 6 / MTA 8 form set from the Department of Motor Traffic, a District or Divisional Secretariat, or the DMT website.",
+      "The current (old) owner fills in all copies of MTA 6, keeps copies A and A1, and gives the rest to the new owner.",
+      "The old owner sends copy A of MTA 6 to the Commissioner General of Motor Traffic by registered post, or hands it in.",
+      "The new owner hands in copy B of MTA 6 and copy C of MTA 8 with the documents and gets the CMT 52 receipt. Keep copies B1 and C1.",
+      "Hand in at the normal service counters of the DMT transfer branch (Colombo 05), a district Motor Traffic office, or the relevant Divisional Secretariat — 9.00 am to 2.00 pm on weekdays. A One Day Transfer Service is also available."
+    ],
+    "documents": [
+      "Copies B of MTA 6 and C of MTA 8 (and copy A if the old owner has not sent it)",
+      "The vehicle's Certificate of Registration",
+      "New owner's NIC and a photocopy",
+      "Two photos of the new owner (2\" x 2.5\"); one certified by the Grama Niladhari, a Justice of the Peace or a staff-grade government officer",
+      "Valid revenue licence for the transfer date and a photocopy",
+      "Letter of no objection from the old owner with a copy of their NIC, both certified (Grama Niladhari, JP, lawyer, commissioner for oaths or staff-grade officer)",
+      "Letter cancelling any mortgage or lease, if there was one",
+      "For a company, partnership or women whose name changed after marriage: the extra papers listed on the DMT page"
+    ],
+    "fees": "Normal service: Rs. 5,000 (car, dual purpose, lorry and similar), Rs. 4,000 (heavy trailer), Rs. 3,000 (quadricycle), Rs. 2,400 (land vehicle), Rs. 2,000 (ambulance, hearse, light trailer), Rs. 1,000 (motorcycle, three-wheeler, 2-wheel tractor, vehicle for persons with disabilities). One Day Service: Rs. 7,500 / 6,200 / 6,000 / 4,000 / 3,600 / 2,300 for the same groups. Plus Rs. 150 stationery and postage. A Rs. 4,000 tax on the first transfer if the vehicle is less than 7 years from first registration. Number plate charges if the province changes.",
+    "where_to_apply": "Department of Motor Traffic transfer branch, No. 341 Elvitigala Mawatha, Colombo 05; a district Motor Traffic office; or the relevant Divisional Secretariat (9.00 am to 2.00 pm, weekdays).",
+    "processing_time": null,
+    "office": "Department of Motor Traffic",
+    "forms": [
+      {
+        "name": "Statement of change of possession of a motor vehicle (MTA 6 / MTA 8 form set)",
+        "number": "MTA 6",
+        "url": "https://dmt.gov.lk/cms/uploads/MTA_6_A_MTA_6_B_MAT_8_Statement_of_change_of_possession_of_a_Motor_Vehicle_MTA_6_a538dddcdf.pdf"
+      }
+    ],
+    "source_title": "Department of Motor Traffic — Registration of Ownership Transfer, and Charges for Ownership Transfer",
+    "source_url": "https://dmt.gov.lk/vehicle-registration/ownership-transfer",
+    "other_sources": [
+      "https://dmt.gov.lk/vehicle-registration/ownership-transfer-charges",
+      "https://dmt.gov.lk/downloads"
+    ],
+    "drafted_on": "2026-12-07",
+    "verified_on": "2026-12-07",
+    "verified_by": "Sahaya officer",
+    "status": "approved"
+  },
+  {
+    "id": "vehicle_revenue_licence",
+    "service": "Get or renew a vehicle revenue licence (annual licence)",
+    "applies_when": "You need a first revenue licence for a vehicle, or to renew the yearly revenue licence.",
+    "keywords": [
+      "revenue licence",
+      "revenue license",
+      "vehicle licence",
+      "annual licence",
+      "renew",
+      "eRL",
+      "insurance",
+      "emission",
+      "ආදායම් බලපත්‍ර",
+      "වාහන බලපත්‍ර",
+      "வருமான அனுமதிப்பத்திரம்",
+      "வாகன உரிமம்"
+    ],
+    "steps": [
+      "Make sure your vehicle insurance and Vehicle Emission Test (VET) or fitness certificate are valid.",
+      "Online: use the e-Revenue Licence service (eRL 2.0) — it works for 16 vehicle categories. Have your registration number and chassis details and a payment card or QR payment ready.",
+      "Or go to any Divisional Secretariat office in the island (also for vehicles that can't use the online service).",
+      "First revenue licence: Provincial Motor Traffic offices issue them for vehicles registered in their province (Western Province: motorcycles and three-wheelers at the Colombo and Thimbirigasyaya Divisional Secretariats)."
+    ],
+    "documents": [
+      "Valid vehicle insurance certificate",
+      "Valid Vehicle Emission Test (VET) certificate or vehicle fitness certificate, as applicable",
+      "Vehicle registration number and vehicle/chassis details",
+      "A payment card or QR payment (online)"
+    ],
+    "fees": null,
+    "where_to_apply": "Online through eRL 2.0, any Divisional Secretariat, or the Provincial Motor Traffic office.",
+    "processing_time": null,
+    "office": "Divisional Secretariat / Provincial Motor Traffic office",
+    "forms": [
+      {
+        "name": "Application for Revenue Licence for a Motor Vehicle",
+        "number": "MTA 11",
+        "url": "https://dmt.gov.lk/cms/uploads/Application_for_Revenue_Licence_for_a_Motor_Vehicle_MTA_11_5df2dba084.pdf"
+      }
+    ],
+    "source_title": "Department of Motor Traffic — Revenue Licence Renewal",
+    "source_url": "https://dmt.gov.lk/vehicle-registration/revenue-licence-renewal",
+    "drafted_on": "2026-12-07",
+    "verified_on": "2026-12-07",
+    "verified_by": "Sahaya officer",
+    "status": "approved"
+  },
+  {
+    "id": "company_registration",
+    "service": "Register a company (for example a private limited company) online with e-ROC",
+    "applies_when": "You want to incorporate a company, such as a (Pvt) Ltd company, with the Registrar of Companies. Not for a one-person shop or business name (see business_registration).",
+    "keywords": [
+      "company",
+      "private limited",
+      "pvt ltd",
+      "(pvt) ltd",
+      "incorporate",
+      "incorporation",
+      "eroc",
+      "registrar of companies",
+      "සමාගම",
+      "நிறுவனம்",
+      "கம்பெனி"
+    ],
+    "steps": [
+      "Search the e-ROC system to check the company name is free (no login needed): https://eroc.drc.gov.lk",
+      "Register a user account on e-ROC with your email address and open the confirmation link sent to your email.",
+      "Name Reservation: choose the company type and suffix (for example (PVT) LTD), type the name, fix anything the system flags, add the Sinhala and Tamil versions of the name, upload the requested documents and pay online by card. Print the receipt.",
+      "Wait for the Registrar of Companies officers to approve the name. If they ask for changes, re-submit from your dashboard.",
+      "Incorporation: after approval, choose 'Incorporate' and enter the company address (province, district, city, GN division), email and objectives, and add the directors, secretary and shareholders (the system shows the minimum number of people needed).",
+      "Download the forms the system gives you, complete them and upload them (PDF). The Inland Revenue and Labour Department sections are optional.",
+      "Pay the incorporation fee shown by the system online and print the receipt. Track the application on your dashboard; re-submit if the officers ask for corrections."
+    ],
+    "documents": [
+      "The forms e-ROC gives you to download during incorporation, completed and uploaded as PDF",
+      "Any documents requested during name reservation",
+      "Details of the directors, secretary and shareholders",
+      "A card for online payment"
+    ],
+    "fees": null,
+    "where_to_apply": "Online at https://eroc.drc.gov.lk (Department of Registrar of Companies). The fee is shown by the system before you pay.",
+    "processing_time": null,
+    "office": "Department of Registrar of Companies",
+    "forms": [],
+    "source_title": "Department of Registrar of Companies — e-ROC user guide: Reservation & Incorporation of a company (version 1.0, 2019)",
+    "source_url": "https://erocapiv2.drc.gov.lk/pdf/3.6.1(a)Incorporation_Frontend.pdf",
+    "drafted_on": "2026-12-07",
+    "verified_on": "2026-12-07",
+    "verified_by": "Sahaya officer",
+    "status": "approved"
+  },
+  {
+    "id": "business_registration",
+    "service": "Register a business name (sole proprietorship)",
+    "applies_when": "You want to register a business name for a shop or business you run on your own (not a company — see company_registration).",
+    "keywords": [
+      "business",
+      "business name",
+      "registration",
+      "sole proprietorship",
+      "ව්‍යාපාර",
+      "வணிக",
+      "வியாபார"
+    ],
+    "steps": [],
+    "documents": [],
+    "fees": null,
+    "where_to_apply": "The Divisional Secretariat for the area where the business operates (please confirm the current process there).",
+    "processing_time": null,
+    "office": "Divisional Secretariat",
+    "forms": [],
+    "source_title": null,
+    "source_url": null,
+    "drafted_on": "2026-12-07",
+    "verified_on": null,
+    "verified_by": null,
+    "status": "needs_source",
+    "note": "No official government web page with the steps, documents and fees was found. Only unofficial guides exist, so Sahaya must not give steps until an officer adds an approved record."
+  }
+]

@@ -56,23 +56,75 @@ def _whatsapp_format(text: str) -> str:
 
 
 STYLE_PROMPT = """\
-The user wrote this WhatsApp message:
-<<<{user}>>>
+You fix the language of an assistant's chat reply. You never answer the user yourself.
 
-Rewrite the assistant reply below so ALL of it is in exactly the same language and letters as the user's message:
-- Sinhala script -> Sinhala script. Tamil script -> Tamil script.
-- Singlish (Sinhala words in English letters) -> Singlish. Tanglish (Tamil words in English letters) -> Tanglish.
-- Plain English -> return the reply unchanged.
-Translate every sentence, step, document name and note. Keep office names, place names, "NIC", phone numbers,
-opening hours, links, emoji, the source names (e.g. "Google Maps") and the *bold* / numbered / • list formatting
-exactly. Do not add or remove any facts.
-Return only the rewritten reply.
+Target language: {target}
+({target_note})
 
-Assistant reply:
-<<<{reply}>>>"""
+Output the ASSISTANT REPLY below in the target language, with the same meaning. If it is already in the target
+language, output it unchanged. Translate every sentence, step, document name and note. Keep office names, place
+names, "NIC", every number (fees, phone numbers, dates, times), link markers like [[L1]], emoji, source names
+(e.g. "Google Maps") and the *bold* / numbered / • list formatting exactly. Do not add or remove any facts.
+Output only the rewritten reply.
+
+ASSISTANT REPLY:
+{reply}"""
+
+_TARGET_NOTES = {
+    "English": "plain, simple English",
+    "Singlish": "Sinhala words written in English letters, e.g. \"Oyage NIC eka nathi unama karanna one deval:\" "
+                "(in Singlish \"mama\" means \"I\")",
+    "Tanglish": "Tamil words written in English letters, e.g. \"Ungal NIC tholainjiruchu na, neenga seiya vendiyathu:\"",
+    "Sinhala": "Sinhala script (සිංහල)",
+    "Tamil": "Tamil script (தமிழ்)",
+}
 
 _SI = re.compile(r"[඀-෿]")
 _TA = re.compile(r"[஀-௿]")
+
+# Common Sinhala / Tamil words people type in English letters. A message with none of them is treated as English.
+_SINGLISH = set("""eka ekak ekata ekka mage mata mama oya oyage oyata oyala api apita mokada mokakda monawada kohomada
+koheda kohenda kiyada kiyanna karanna karanne karapu karala nathi naththe naha una wuna unama giya wela wenna
+puluwanda puluwan puluwand denna dennako ganna gannako yanna evanna ewanna ewanawada thiyenawa tiyenawa thiyanawa
+thiyenne tiyenne gana ganna oneda onida ona oni ane aney hari harida neda nedda ithin dan ada heta wage nisa
+walata wala ge gihin aran kiyala balanna danna dannawa""".split())
+_TANGLISH = set("""en enna ennai enakku ungal unga ungalukku ungaloda naan nan naanga pannanum pannunga panna panren
+pannalam kaanom kaanala venum vendum irukku iruku illa illai epdi eppadi enga engae yenna sollunga anuppunga
+tholainjiruchu tholanjiruchu tholanjirichu tholainthathu seiyanum seiyya aachu achu poganum vanakkam nandri sari
+ippo inga anga aana athu ithu edhu yaaru""".split())
+
+
+# A message that is only a greeting (any language) gets this English welcome; after that Sahaya follows the user's
+# language. Fixed text: instant, and the same on every channel.
+_GREETING_WORDS = set("""hi hii hiii hey heyy hello helo hallo hai hay yo ayubowan ayubowan aayubowan vanakkam vanakam
+namaste namaskaram good morning afternoon evening day sahaya there dear sir madam miss bro""".split()) | {
+    "ආයුබෝවන්", "හායි", "හලෝ", "හෙලෝ", "වණක්කම්", "வணக்கம்", "ஹாய்", "ஹலோ", "ஆயுபோவன்"}
+GREETING_REPLY = (
+    "Hello! 👋 I'm *Sahaya*, your assistant for Sri Lankan government services — NIC, passports, driving licences, "
+    "birth, marriage and death certificates, vehicle transfers and more.\n"
+    "You can write to me in English, සිංහල or தமிழ் (Singlish and Tanglish are fine too). How can I help you?"
+)
+
+
+def is_greeting(text: str) -> bool:
+    """True if the message is only a greeting such as "hi", "hello Sahaya", "ayubowan", "வணக்கம்" (with emoji/punctuation)."""
+    # Split on spaces/punctuation only: Sinhala and Tamil vowel signs are not "word" characters for \w.
+    words = [w for w in re.split(r"[\s.,!?;:'\"()\-–—]+", text.lower()) if w]
+    words = [w for w in words if any(unicodedata.category(c)[0] == "L" for c in w)]  # drop emoji-only parts
+    return bool(words) and len(words) <= 4 and all(w in _GREETING_WORDS for w in words)
+
+
+def _target_style(user_text: str) -> str:
+    """The language the reply must be in, decided from the user's latest message (not the chat history)."""
+    if _SI.search(user_text):
+        return "Sinhala"
+    if _TA.search(user_text):
+        return "Tamil"
+    words = re.findall(r"[a-z]+", user_text.lower())
+    si, ta = sum(w in _SINGLISH for w in words), sum(w in _TANGLISH for w in words)
+    if si or ta:
+        return "Singlish" if si >= ta else "Tanglish"
+    return "English"
 
 
 def _needs_style_pass(user_text: str, answer: str) -> bool:
@@ -80,27 +132,84 @@ def _needs_style_pass(user_text: str, answer: str) -> bool:
     if _SI.search(user_text) or _TA.search(user_text):
         words = re.findall(r"[A-Za-z]{3,}", re.sub(r"https?://\S+", "", answer))
         return len(words) > 12  # many English words left in a Sinhala/Tamil reply
-    return True  # Latin letters: could be English, Singlish or Tanglish — let the model decide
+    return True  # Latin letters: English, Singlish or Tanglish — the reply may follow older messages, so check
+
+
+_LINK = re.compile(r"https?://[^\s)>\]]+")
+
+
+def _mask_links(text: str) -> tuple[str, list[str]]:
+    """Swap links (official sources, forms) for [[L1]], [[L2]]… so a rewrite/translation can't shorten or change them."""
+    links = _LINK.findall(text)
+    for i, link in enumerate(links, 1):
+        text = text.replace(link, f"[[L{i}]]", 1)
+    return text, links
+
+
+def _unmask_links(text: str, links: list[str]) -> str | None:
+    """Put the exact links back. None if the model dropped a marker or wrote a link of its own."""
+    if _LINK.search(text) or any(f"[[L{i}]]" not in text for i in range(1, len(links) + 1)):
+        return None
+    for i, link in enumerate(links, 1):
+        text = text.replace(f"[[L{i}]]", link)
+    return text
+
+
+def _numbers(text: str) -> set[str]:
+    """Every number in the text (fees, phone numbers, dates, times), outside links. A rewrite must keep them all."""
+    return {n.replace(",", "") for n in re.findall(r"\d+(?:[.,]\d+)*", _LINK.sub("", text))}
+
+
+def _tidy(text: str) -> str:
+    """Remove the <<< >>> delimiters and invisible characters a model sometimes copies into its answer."""
+    text = re.sub(r"[​⁠﻿]", "", text.strip())
+    return text.removeprefix("<<<").removesuffix(">>>").strip()
+
+
+def _same_words(a: str, b: str) -> bool:
+    """True if two texts are the same words (ignoring case and punctuation) — catches a rewrite that just repeats
+    the user's message instead of rewriting the reply."""
+    words = lambda t: re.findall(r"\w+", t.lower())
+    return words(a) == words(b) or (len(words(b)) >= 2 and words(a)[:len(words(b))] == words(b))
+
+
+def _faithful(original: str, rewritten: str | None) -> str | None:
+    """The rewritten text with the exact links put back, or None if a link or any number (fee, phone, date) changed."""
+    if not rewritten:
+        return None
+    masked, links = _mask_links(original)
+    restored = _unmask_links(rewritten, links)
+    if restored is None or _numbers(restored) != _numbers(original):
+        return None
+    return restored
 
 
 async def _match_style(user_text: str, answer: str) -> str:
-    try:
-        response = await _get_client().aio.models.generate_content(
-            model=os.getenv("STYLE_MODEL", "gemini-3.5-flash-lite"),
-            contents=STYLE_PROMPT.format(user=user_text, reply=answer),
-            config=types.GenerateContentConfig(temperature=0),
-        )
-        return (response.text or "").strip() or answer
-    except Exception as e:
-        logger.warning(f"Style pass skipped: {e}")
-        return answer
+    masked, _ = _mask_links(answer)
+    target = _target_style(user_text)
+    for attempt in range(2):
+        try:
+            response = await _get_client().aio.models.generate_content(
+                model=os.getenv("STYLE_MODEL", "gemini-3.5-flash-lite"),
+                contents=STYLE_PROMPT.format(target=target, target_note=_TARGET_NOTES[target], reply=masked),
+                config=types.GenerateContentConfig(temperature=0 if attempt == 0 else 0.3),
+            )
+        except Exception as e:
+            logger.warning(f"Style pass skipped: {e}")
+            return answer
+        restored = _faithful(answer, _tidy(response.text or ""))
+        echoed = restored is not None and _same_words(restored, user_text) and not _same_words(answer, user_text)
+        if restored is not None and not echoed:
+            return restored
+        logger.warning(f"Style pass attempt {attempt + 1} changed a link or a number (fee/phone/date); retrying")
+    return answer  # never send a rewritten fee or link: the original reply is correct
 
 
 TRANSLATE_PROMPT = """\
 You are translating a WhatsApp/Telegram message for a Sri Lankan citizen into {language}.
 Translate every sentence and label (steps, document names, "Documents:", "Office:", "Source:", the note about
 calling to confirm). Keep exactly as they are: office names, place names, "NIC", phone numbers, opening hours,
-links, emoji, source names like "Google Maps" or "ds.gov.lk", and the *bold* / numbered / • list formatting.
+link markers like [[L1]], emoji, source names like "Google Maps" or "ds.gov.lk", and the *bold* / numbered / • list formatting.
 Do not add or remove any facts. Reply with the translated message only — no quotes, no explanations.
 
 Message to translate:
@@ -131,18 +240,20 @@ async def translate(text: str, lang: str) -> str | None:
     language = {"si": "Sinhala (Sinhala script)", "ta": "Tamil (Tamil script)"}.get(lang)
     if not language:
         return text
+    masked, links = _mask_links(text)
     for attempt in range(2):
         try:
             response = await _get_client().aio.models.generate_content(
                 # gemini-3.5-flash: clean Sinhala/Tamil in ~10 s; flash-lite was faster but mixed in other scripts.
                 model=os.getenv("TRANSLATE_MODEL", "gemini-3.5-flash"),
-                contents=TRANSLATE_PROMPT.format(language=language, text=text),
+                contents=TRANSLATE_PROMPT.format(language=language, text=masked),
                 config=types.GenerateContentConfig(temperature=0),
             )
-            out = (response.text or "").strip().removeprefix("<<<").removesuffix(">>>").strip()
+            out = _faithful(text, _tidy(response.text or ""))
             if out and _clean_script(out, lang):
                 return out
-            logger.warning(f"Translation attempt {attempt + 1} had letters from other scripts; retrying")
+            logger.warning(f"Translation attempt {attempt + 1} had letters from other scripts or changed a link or "
+                           f"number; retrying")
         except Exception as e:
             logger.warning(f"Translation attempt {attempt + 1} failed: {e}")
     return None
@@ -176,7 +287,14 @@ async def reply(user_id: str, text: str, extra_tools: list | None = None) -> str
     """Answer one text message, keeping a short per-user history.
     extra_tools: channel-specific Python functions the model may call (e.g. Telegram's call_me_back)."""
     history = _history[user_id]
-    contents = list(history) + [types.Content(role="user", parts=[types.Part(text=text)])]
+    if is_greeting(text):  # "hi" -> always start in English; the user's next message decides the language
+        history.append(types.Content(role="user", parts=[types.Part(text=text)]))
+        history.append(types.Content(role="model", parts=[types.Part(text=GREETING_REPLY)]))
+        return _whatsapp_format(GREETING_REPLY)
+    # Tell the model which language THIS message is in, so it doesn't carry on in the style of older messages.
+    target = _target_style(text)
+    hint = f"\n\n[Reply language: {target} — {_TARGET_NOTES[target]}]"
+    contents = list(history) + [types.Content(role="user", parts=[types.Part(text=text + hint)])]
 
     try:
         response = await _get_client().aio.models.generate_content(
