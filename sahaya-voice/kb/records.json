@@ -446,5 +446,241 @@
     "verified_on": "2026-12-07",
     "verified_by": "Sahaya officer",
     "status": "approved"
+  },
+  {
+    "id": "driving_licence_new",
+    "service": "Get a driving licence for the first time (light vehicles)",
+    "applies_when": "You want your first driving licence or a learner's permit (for example a car, three-wheeler or motorcycle). Not for renewing or replacing a licence.",
+    "keywords": [
+      "driving licence",
+      "driving license",
+      "learner",
+      "learners permit",
+      "L permit",
+      "written test",
+      "trial",
+      "car",
+      "bike",
+      "රියදුරු බලපත්‍ර",
+      "ලයිසන්",
+      "ஓட்டுநர் உரிமம்",
+      "லைசென்ஸ்"
+    ],
+    "steps": [
+      "When you are 17 or older, register and sit the written test.",
+      "If you pass, you get a learner's permit valid for up to 18 months, so you can practise driving.",
+      "Get an Aptitude Medical Certificate from the National Transport Medical Institute (it must be less than 6 months old).",
+      "When you are 18 or older and at least 3 months have passed since the learner's permit, take the practical (driving) test. You must pass it.",
+      "Go in person. The online method is at the Werahera head office and the Kurunegala, Hambantota, Gampaha (and Negombo), Anuradhapura, Kalutara, Jaffna and Monaragala district offices; other district offices use the offline method.",
+      "Heavy vehicles: you must have held a light-vehicle licence (B or B1) for 2 years, be 20 for the written test and 21 for the practical test, and meet the height rules."
+    ],
+    "documents": [
+      "National Identity Card, or a valid passport with your NIC number",
+      "Original birth certificate (for a first licence)",
+      "Aptitude Medical Certificate from the National Transport Medical Institute (less than 6 months old)",
+      "Two passport-size black-and-white photos with a white background (only at offline offices; online offices take the photo)"
+    ],
+    "fees": "Learner's permit and new licence: Rs. 2,500 for one vehicle class, Rs. 3,000 for two, Rs. 3,500 for three or more (same day service: Rs. 3,500 / 4,000 / 4,500). Re-sitting the written test Rs. 500; the practical test Rs. 1,000. L plates: Rs. 1,000 (11\" x 9\") or Rs. 500 (5\" x 4\"). Postage Rs. 225.",
+    "where_to_apply": "Department of Motor Traffic: Werahera head office or a district office (see the steps). Appointments: https://dmtappointments.dmt.gov.lk/. DMT phone: +94 11 2033333.",
+    "processing_time": null,
+    "office": "Department of Motor Traffic",
+    "forms": [],
+    "source_title": "Department of Motor Traffic — New Driving Licence, and Charges for Services",
+    "source_url": "https://dmt.gov.lk/driving-licence/new-driving-licence",
+    "other_sources": [
+      "https://dmt.gov.lk/driving-licence/charges-for-services"
+    ],
+    "drafted_on": "2026-12-07",
+    "verified_on": "2026-12-07",
+    "verified_by": "Sahaya officer",
+    "status": "approved"
+  },
+  {
+    "id": "driving_licence_renewal",
+    "service": "Renew (extend the validity of) a driving licence",
+    "applies_when": "Your driving licence is expiring or has expired and you want to renew it.",
+    "keywords": [
+      "driving licence",
+      "driving license",
+      "renew",
+      "renewal",
+      "expired",
+      "extend",
+      "medical",
+      "රියදුරු බලපත්‍ර",
+      "අලුත් කිරීම",
+      "ஓட்டுநர் உரிமம்",
+      "புதுப்பித்தல்"
+    ],
+    "steps": [
+      "Get a medical fitness certificate from the National Transport Medical Institute (it must be less than 6 months old).",
+      "Take your current licence, your NIC (or a valid passport with your NIC number) and the medical certificate to the Department of Motor Traffic.",
+      "Pay the renewal fee (normal or same day service)."
+    ],
+    "documents": [
+      "Your current driving licence",
+      "National Identity Card, or a valid passport with your NIC number",
+      "Medical fitness certificate from the National Transport Medical Institute (less than 6 months old)"
+    ],
+    "fees": "Rs. 2,800 for one period (same day service: Rs. 4,000). If it has lapsed for up to one year: Rs. 500 extra. Postage Rs. 225.",
+    "where_to_apply": "The renewal page does not list offices; the Department of Motor Traffic issues licences at the Werahera head office and district offices. Appointments: https://dmtappointments.dmt.gov.lk/. DMT phone: +94 11 2033333.",
+    "processing_time": null,
+    "office": "Department of Motor Traffic",
+    "forms": [],
+    "source_title": "Department of Motor Traffic — Renewal of Validity of Driving Licence, and Charges for Services",
+    "source_url": "https://dmt.gov.lk/driving-licence/renewal-of-validity-and-extension-of-driving-licence",
+    "other_sources": [
+      "https://dmt.gov.lk/driving-licence/charges-for-services"
+    ],
+    "drafted_on": "2026-12-07",
+    "verified_on": "2026-12-07",
+    "verified_by": "Sahaya officer",
+    "status": "approved"
+  },
+  {
+    "id": "driving_licence_lost_damaged",
+    "service": "Replace a lost or damaged driving licence (duplicate)",
+    "applies_when": "Your driving licence is lost, misplaced, or damaged so badly it can't be recognised.",
+    "keywords": [
+      "driving licence",
+      "driving license",
+      "lost licence",
+      "damaged licence",
+      "duplicate",
+      "රියදුරු බලපත්‍රය නැති",
+      "ලයිසන් එක නැති",
+      "ஓட்டுநர் உரிமம் தொலைந்த",
+      "லைசென்ஸ் காணவில்லை"
+    ],
+    "steps": [
+      "If it was lost, make a complaint at the police (within 6 months of losing it) and get a copy of the complaint.",
+      "Take the documents to the Department of Motor Traffic and apply for a duplicate licence.",
+      "Pay the duplicate fee (normal or same day service)."
+    ],
+    "documents": [
+      "Copy of the police complaint, made within 6 months of the loss (for a lost licence)",
+      "National Identity Card, or a valid passport with your NIC number",
+      "The damaged licence, if you still have it"
+    ],
+    "fees": "Duplicate for a lost licence: Rs. 7,800 (same day Rs. 9,000). Duplicate for other reasons (e.g. damaged): Rs. 2,800 (same day Rs. 4,000). If the licence has lapsed for up to one year: Rs. 500 extra. Postage Rs. 225.",
+    "where_to_apply": "Department of Motor Traffic (Werahera head office or a district office). Appointments: https://dmtappointments.dmt.gov.lk/. DMT phone: +94 11 2033333.",
+    "processing_time": null,
+    "office": "Department of Motor Traffic",
+    "forms": [],
+    "source_title": "Department of Motor Traffic — Lost or Damaged Licence, and Charges for Services",
+    "source_url": "https://dmt.gov.lk/driving-licence/lost-or-damaged-licence",
+    "other_sources": [
+      "https://dmt.gov.lk/driving-licence/charges-for-services"
+    ],
+    "drafted_on": "2026-12-07",
+    "verified_on": "2026-12-07",
+    "verified_by": "Sahaya officer",
+    "status": "approved"
+  },
+  {
+    "id": "vehicle_ownership_transfer",
+    "service": "Transfer the ownership of a vehicle (buying or selling a vehicle)",
+    "applies_when": "You bought or sold a registered vehicle (car, motorcycle, three-wheeler, lorry, etc.) and the owner's name must be changed.",
+    "keywords": [
+      "vehicle",
+      "transfer",
+      "ownership",
+      "sell",
+      "buy",
+      "car",
+      "bike",
+      "three wheeler",
+      "MTA 6",
+      "වාහන",
+      "අයිතිය පැවරීම",
+      "வாகனம்",
+      "உரிமை மாற்றம்"
+    ],
+    "steps": [
+      "Get the MTA 6 / MTA 8 form set from the Department of Motor Traffic, a District or Divisional Secretariat, or the DMT website.",
+      "The current (old) owner fills in all copies of MTA 6, keeps copies A and A1, and gives the rest to the new owner.",
+      "The old owner sends copy A of MTA 6 to the Commissioner General of Motor Traffic by registered post, or hands it in.",
+      "The new owner hands in copy B of MTA 6 and copy C of MTA 8 with the documents and gets the CMT 52 receipt. Keep copies B1 and C1.",
+      "Hand in at the normal service counters of the DMT transfer branch (Colombo 05), a district Motor Traffic office, or the relevant Divisional Secretariat — 9.00 am to 2.00 pm on weekdays. A One Day Transfer Service is also available."
+    ],
+    "documents": [
+      "Copies B of MTA 6 and C of MTA 8 (and copy A if the old owner has not sent it)",
+      "The vehicle's Certificate of Registration",
+      "New owner's NIC and a photocopy",
+      "Two photos of the new owner (2\" x 2.5\"); one certified by the Grama Niladhari, a Justice of the Peace or a staff-grade government officer",
+      "Valid revenue licence for the transfer date and a photocopy",
+      "Letter of no objection from the old owner with a copy of their NIC, both certified (Grama Niladhari, JP, lawyer, commissioner for oaths or staff-grade officer)",
+      "Letter cancelling any mortgage or lease, if there was one",
+      "For a company, partnership or women whose name changed after marriage: the extra papers listed on the DMT page"
+    ],
+    "fees": "Normal service: Rs. 5,000 (car, dual purpose, lorry and similar), Rs. 4,000 (heavy trailer), Rs. 3,000 (quadricycle), Rs. 2,400 (land vehicle), Rs. 2,000 (ambulance, hearse, light trailer), Rs. 1,000 (motorcycle, three-wheeler, 2-wheel tractor, vehicle for persons with disabilities). One Day Service: Rs. 7,500 / 6,200 / 6,000 / 4,000 / 3,600 / 2,300 for the same groups. Plus Rs. 150 stationery and postage. A Rs. 4,000 tax on the first transfer if the vehicle is less than 7 years from first registration. Number plate charges if the province changes.",
+    "where_to_apply": "Department of Motor Traffic transfer branch, No. 341 Elvitigala Mawatha, Colombo 05; a district Motor Traffic office; or the relevant Divisional Secretariat (9.00 am to 2.00 pm, weekdays).",
+    "processing_time": null,
+    "office": "Department of Motor Traffic",
+    "forms": [
+      {
+        "name": "Statement of change of possession of a motor vehicle (MTA 6 / MTA 8 form set)",
+        "number": "MTA 6",
+        "url": "https://dmt.gov.lk/cms/uploads/MTA_6_A_MTA_6_B_MAT_8_Statement_of_change_of_possession_of_a_Motor_Vehicle_MTA_6_a538dddcdf.pdf"
+      }
+    ],
+    "source_title": "Department of Motor Traffic — Registration of Ownership Transfer, and Charges for Ownership Transfer",
+    "source_url": "https://dmt.gov.lk/vehicle-registration/ownership-transfer",
+    "other_sources": [
+      "https://dmt.gov.lk/vehicle-registration/ownership-transfer-charges",
+      "https://dmt.gov.lk/downloads"
+    ],
+    "drafted_on": "2026-12-07",
+    "verified_on": "2026-12-07",
+    "verified_by": "Sahaya officer",
+    "status": "approved"
+  },
+  {
+    "id": "vehicle_revenue_licence",
+    "service": "Get or renew a vehicle revenue licence (annual licence)",
+    "applies_when": "You need a first revenue licence for a vehicle, or to renew the yearly revenue licence.",
+    "keywords": [
+      "revenue licence",
+      "revenue license",
+      "vehicle licence",
+      "annual licence",
+      "renew",
+      "eRL",
+      "insurance",
+      "emission",
+      "ආදායම් බලපත්‍ර",
+      "වාහන බලපත්‍ර",
+      "வருமான அனுமதிப்பத்திரம்",
+      "வாகன உரிமம்"
+    ],
+    "steps": [
+      "Make sure your vehicle insurance and Vehicle Emission Test (VET) or fitness certificate are valid.",
+      "Online: use the e-Revenue Licence service (eRL 2.0) — it works for 16 vehicle categories. Have your registration number and chassis details and a payment card or QR payment ready.",
+      "Or go to any Divisional Secretariat office in the island (also for vehicles that can't use the online service).",
+      "First revenue licence: Provincial Motor Traffic offices issue them for vehicles registered in their province (Western Province: motorcycles and three-wheelers at the Colombo and Thimbirigasyaya Divisional Secretariats)."
+    ],
+    "documents": [
+      "Valid vehicle insurance certificate",
+      "Valid Vehicle Emission Test (VET) certificate or vehicle fitness certificate, as applicable",
+      "Vehicle registration number and vehicle/chassis details",
+      "A payment card or QR payment (online)"
+    ],
+    "fees": null,
+    "where_to_apply": "Online through eRL 2.0, any Divisional Secretariat, or the Provincial Motor Traffic office.",
+    "processing_time": null,
+    "office": "Divisional Secretariat / Provincial Motor Traffic office",
+    "forms": [
+      {
+        "name": "Application for Revenue Licence for a Motor Vehicle",
+        "number": "MTA 11",
+        "url": "https://dmt.gov.lk/cms/uploads/Application_for_Revenue_Licence_for_a_Motor_Vehicle_MTA_11_5df2dba084.pdf"
+      }
+    ],
+    "source_title": "Department of Motor Traffic — Revenue Licence Renewal",
+    "source_url": "https://dmt.gov.lk/vehicle-registration/revenue-licence-renewal",
+    "drafted_on": "2026-12-07",
+    "verified_on": "2026-12-07",
+    "verified_by": "Sahaya officer",
+    "status": "approved"
   }
 ]
