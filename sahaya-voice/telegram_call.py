@@ -37,6 +37,7 @@ from telethon.tl.types import DocumentAttributeAudio
 
 import bot
 import chat
+import forms
 import office
 import voice_reply
 
@@ -222,6 +223,32 @@ def _callback_tool(user_id: int):
     return call_me_back
 
 
+# ---------- official forms (PDF + official link) ----------
+def _file_sender(chat_id: int):
+    async def send_file(data: bytes, name: str, caption: str):
+        file = io.BytesIO(data)
+        file.name = name
+        await client.send_file(chat_id, file, caption=caption, force_document=True)
+    return send_file
+
+
+def _form_tool(chat_id: int):
+    """A chat tool, only offered on Telegram, that sends official application forms as PDF files."""
+    async def send_form(record_id: str, which: str = "") -> dict:
+        """Send the official application form(s) for a service to the user as a PDF file with the official link.
+        Use this ONLY when the user asks for the form / a copy of the form / the application (e.g. "send me the
+        form", "form eka evanna", "படிவத்தை அனுப்புங்கள்").
+
+        Args:
+            record_id: The record_id returned by search_gov_kb for that service (call search_gov_kb first).
+            which: Which form, if the user named one (e.g. "translation"); empty for all of the service's forms.
+        """
+        async def send_text(text: str):
+            await client.send_message(chat_id, text, link_preview=False)
+        return await forms.send_forms(record_id, which, _file_sender(chat_id), send_text)
+    return send_form
+
+
 async def _place_callback(user_id: int):
     await asyncio.sleep(2)  # let the "calling you now" message arrive first
     logger.info(f"Calling back …{str(user_id)[-4:]}")
@@ -277,7 +304,8 @@ def _telegram_format(text: str) -> str:
 async def _answer(event, text: str, prefix: str = "", voice: bool = False):
     """Run the chat agent (with Telegram's call-back tool) and reply; optionally also as a voice note."""
     async with client.action(event.chat_id, "typing"):
-        answer = await chat.reply(f"tg-{event.sender_id}", text, extra_tools=[_callback_tool(event.sender_id)])
+        answer = await chat.reply(f"tg-{event.sender_id}", text,
+                                  extra_tools=[_callback_tool(event.sender_id), _form_tool(event.chat_id)])
     await event.reply(prefix + _telegram_format(answer), link_preview=False)
     if voice:
         async with client.action(event.chat_id, "record-audio"):
