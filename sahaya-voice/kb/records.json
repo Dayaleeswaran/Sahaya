@@ -1,0 +1,151 @@
+[
+  {
+    "id": "nic_first_time",
+    "service": "Get a National Identity Card (NIC) for the first time",
+    "applies_when": "A Sri Lankan citizen who is 15 or older and has never had an NIC (first NIC, e.g. school students turning 15).",
+    "keywords": [
+      "nic",
+      "identity card",
+      "id card",
+      "first time",
+      "new nic",
+      "age 15",
+      "school",
+      "හැඳුනුම්පත",
+      "පළමු",
+      "அடையாள அட்டை",
+      "முதல்"
+    ],
+    "steps": [
+      "Every Sri Lankan citizen who is 15 or older must apply for an NIC.",
+      "Fill in the application form D.R.P/1,7,8.",
+      "Have it certified: school students by the Principal (or Parivenadhipathi); estate residents by the Estate Superintendent; everyone else by the Grama Niladhari of the area where they live, with the Divisional Secretary's counter-signature.",
+      "Hand in the application with the documents and the fee through that certifying officer.",
+      "The card is sent to you by post. For faster service, use the One Day Service (see where to apply)."
+    ],
+    "documents": [
+      "Completed application form D.R.P/1,7,8",
+      "Birth certificate, or a birth register extract certified by the Additional District Registrar",
+      "ICAO-standard photograph taken within the last 6 months",
+      "Receipt for the application fee",
+      "Only if they apply to you: probable age certificate or register search results (no birth certificate); citizenship or dual citizenship certificate; marriage certificate (to use the husband's name); declaration form D.R.P/OP/02/03 if applying late"
+    ],
+    "fees": "Rs. 200 for a first NIC (DRP One Day Service fee list). One Day Service: Rs. 2,000 extra. Penalty of Rs. 2,500 if you did not apply within one year of turning 15. Fees are paid through the certifying officer.",
+    "where_to_apply": "Through your certifying officer (school Principal, Grama Niladhari with the Divisional Secretary's counter-signature, or Estate Superintendent). One Day Service: Department for Registration of Persons Head Office, Battaramulla (Terminal D, 9th floor, 7.30 am to 12.30 pm) or the Galle provincial office — bring the original documents.",
+    "processing_time": "Normal service: sent by post; the DRP FAQ says usually within 3 months. One Day Service: same day.",
+    "office": "Grama Niladhari / school Principal, and the Divisional Secretariat (Department for Registration of Persons)",
+    "forms": [
+      {
+        "name": "Application for a National Identity Card",
+        "number": "D.R.P/1,7,8",
+        "url": "https://drp.gov.lk/en/assets/formats/application.pdf"
+      }
+    ],
+    "source_title": "Department for Registration of Persons — Obtaining the NIC (for the first time)",
+    "source_url": "https://drp.gov.lk/en/normal.php",
+    "drafted_on": "2026-12-07",
+    "verified_on": "2026-12-07",
+    "verified_by": "Sahaya officer",
+    "status": "approved"
+  },
+  {
+    "id": "nic_lost",
+    "service": "Replace a lost National Identity Card (NIC)",
+    "applies_when": "The NIC is lost, missing or stolen. (For a damaged, worn or unreadable card, see nic_damaged.)",
+    "keywords": [
+      "nic",
+      "identity card",
+      "id card",
+      "lost",
+      "missing",
+      "stolen",
+      "හැඳුනුම්පත",
+      "නැති",
+      "அடையாள அட்டை",
+      "தொலைந்த"
+    ],
+    "steps": [
+      "Report the loss at your nearest police station straight away and get the police complaint (original copy).",
+      "Fill in the application form D.R.P/1,7,8.",
+      "Have it certified by your Grama Niladhari (the Estate Superintendent if you live on an estate). The Divisional Secretary must counter-sign.",
+      "Hand in the application with the documents and the fee through the certifying officer.",
+      "The card is sent to you by registered post. For faster service, use the One Day Service (see where to apply)."
+    ],
+    "documents": [
+      "Completed application form D.R.P/1,7,8",
+      "Original copy of the police complaint about the lost card",
+      "Birth certificate, or a birth register extract certified by the Additional District Registrar",
+      "ICAO-standard photograph taken within the last 6 months",
+      "Receipt for the application fee"
+    ],
+    "fees": "Rs. 1,000 for a new card in place of a lost card, plus Rs. 140 registered post (from 05.02.2026). One Day Service: Rs. 2,000 extra. Fees are paid through the certifying officer.",
+    "where_to_apply": "Through your Grama Niladhari (or Estate Superintendent), with the Divisional Secretary's counter-signature. One Day Service: Department for Registration of Persons Head Office (Terminal D, 9th floor, 7.30 am to 12.30 pm) or the Galle provincial office — bring the original documents.",
+    "processing_time": "Normal service: sent by post; the DRP FAQ says usually within 3 months. One Day Service: same day.",
+    "office": "Grama Niladhari and Divisional Secretariat (Department for Registration of Persons)",
+    "forms": [
+      {
+        "name": "Application for a National Identity Card",
+        "number": "D.R.P/1,7,8",
+        "url": "https://drp.gov.lk/en/assets/formats/application.pdf"
+      }
+    ],
+    "source_title": "Department for Registration of Persons — Obtaining the NIC",
+    "source_url": "https://drp.gov.lk/en/normal.php",
+    "drafted_on": "2026-12-07",
+    "verified_on": "2026-12-07",
+    "verified_by": "Sahaya officer",
+    "status": "approved"
+  },
+  {
+    "id": "nic_damaged",
+    "service": "Replace a damaged, worn or unreadable National Identity Card (NIC)",
+    "applies_when": "The NIC is damaged, torn, wet, faded, worn out, or the details are deleted or unreadable. No police report is needed. (For a lost card, see nic_lost.)",
+    "keywords": [
+      "nic",
+      "identity card",
+      "id card",
+      "damaged",
+      "torn",
+      "broken",
+      "faded",
+      "wet",
+      "unreadable",
+      "amend",
+      "හැඳුනුම්පත",
+      "කැඩුණු",
+      "அடையாள அட்டை",
+      "சேதம்"
+    ],
+    "steps": [
+      "No police report is needed for a damaged card.",
+      "Fill in the application form D.R.P/1,7,8.",
+      "Have it certified by the Grama Niladhari of the area where you live (the Estate Superintendent if you live on an estate). The Divisional Secretary must counter-sign.",
+      "Hand in the application with your old card, the documents and the fee through the certifying officer.",
+      "The new card is sent to you by registered post. For faster service, use the One Day Service (see where to apply)."
+    ],
+    "documents": [
+      "Completed application form D.R.P/1,7,8",
+      "Your previously used (damaged) National Identity Card",
+      "Birth certificate, or a birth register extract certified by the Additional District Registrar",
+      "ICAO-standard photograph taken within the last 6 months",
+      "Receipt for the application fee"
+    ],
+    "fees": "Rs. 500 for an amended card, plus Rs. 140 registered post (from 05.02.2026). One Day Service: Rs. 2,000 extra. Fees are paid through the certifying officer.",
+    "where_to_apply": "Through your Grama Niladhari (or Estate Superintendent), with the Divisional Secretary's counter-signature. One Day Service: Department for Registration of Persons Head Office (Terminal D, 9th floor, 7.30 am to 12.30 pm) or the Galle provincial office — bring the original documents.",
+    "processing_time": "Normal service: sent by post; the DRP FAQ says usually within 3 months. One Day Service: same day.",
+    "office": "Grama Niladhari and Divisional Secretariat (Department for Registration of Persons)",
+    "forms": [
+      {
+        "name": "Application for a National Identity Card",
+        "number": "D.R.P/1,7,8",
+        "url": "https://drp.gov.lk/en/assets/formats/application.pdf"
+      }
+    ],
+    "source_title": "Department for Registration of Persons — Obtaining the NIC (Amending National Identity card)",
+    "source_url": "https://drp.gov.lk/en/normal.php",
+    "drafted_on": "2026-12-07",
+    "verified_on": "2026-12-07",
+    "verified_by": "Sahaya officer",
+    "status": "approved"
+  }
+]
