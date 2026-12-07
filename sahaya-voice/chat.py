@@ -94,6 +94,26 @@ tholainjiruchu tholanjiruchu tholanjirichu tholainthathu seiyanum seiyya aachu a
 ippo inga anga aana athu ithu edhu yaaru""".split())
 
 
+# A message that is only a greeting (any language) gets this English welcome; after that Sahaya follows the user's
+# language. Fixed text: instant, and the same on every channel.
+_GREETING_WORDS = set("""hi hii hiii hey heyy hello helo hallo hai hay yo ayubowan ayubowan aayubowan vanakkam vanakam
+namaste namaskaram good morning afternoon evening day sahaya there dear sir madam miss bro""".split()) | {
+    "ආයුබෝවන්", "හායි", "හලෝ", "හෙලෝ", "වණක්කම්", "வணக்கம்", "ஹாய்", "ஹலோ", "ஆயுபோவன்"}
+GREETING_REPLY = (
+    "Hello! 👋 I'm *Sahaya*, your assistant for Sri Lankan government services — NIC, passports, driving licences, "
+    "birth, marriage and death certificates, vehicle transfers and more.\n"
+    "You can write to me in English, සිංහල or தமிழ் (Singlish and Tanglish are fine too). How can I help you?"
+)
+
+
+def is_greeting(text: str) -> bool:
+    """True if the message is only a greeting such as "hi", "hello Sahaya", "ayubowan", "வணக்கம்" (with emoji/punctuation)."""
+    # Split on spaces/punctuation only: Sinhala and Tamil vowel signs are not "word" characters for \w.
+    words = [w for w in re.split(r"[\s.,!?;:'\"()\-–—]+", text.lower()) if w]
+    words = [w for w in words if any(unicodedata.category(c)[0] == "L" for c in w)]  # drop emoji-only parts
+    return bool(words) and len(words) <= 4 and all(w in _GREETING_WORDS for w in words)
+
+
 def _target_style(user_text: str) -> str:
     """The language the reply must be in, decided from the user's latest message (not the chat history)."""
     if _SI.search(user_text):
@@ -267,6 +287,10 @@ async def reply(user_id: str, text: str, extra_tools: list | None = None) -> str
     """Answer one text message, keeping a short per-user history.
     extra_tools: channel-specific Python functions the model may call (e.g. Telegram's call_me_back)."""
     history = _history[user_id]
+    if is_greeting(text):  # "hi" -> always start in English; the user's next message decides the language
+        history.append(types.Content(role="user", parts=[types.Part(text=text)]))
+        history.append(types.Content(role="model", parts=[types.Part(text=GREETING_REPLY)]))
+        return _whatsapp_format(GREETING_REPLY)
     # Tell the model which language THIS message is in, so it doesn't carry on in the style of older messages.
     target = _target_style(text)
     hint = f"\n\n[Reply language: {target} — {_TARGET_NOTES[target]}]"
