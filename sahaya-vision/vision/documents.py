@@ -15,7 +15,7 @@ from pydantic import BaseModel, Field
 from vision.client import DEFAULT_VISION_MODEL, get_client
 from vision.privacy import image_to_part, mask_nics_in_text
 
-_KB_RECORDS_PATH = Path(__file__).resolve().parents[2] / "sahaya-voice" / "kb" / "records.json"
+_KB_RECORDS_PATH = Path(__file__).resolve().parents[2] / "sahaya-api" / "data" / "kb" / "records.json"
 
 _FALLBACK_REQUIREMENTS: dict[str, list[str]] = {
     "nic_lost": [
@@ -42,7 +42,7 @@ _SERVICE_ALIASES = {
 
 
 def load_service_requirements() -> dict[str, list[str]]:
-    """Load required document lists from sahaya-voice/kb/records.json (with fallback)."""
+    """Load approved document lists from the API's knowledge base."""
     reqs = dict(_FALLBACK_REQUIREMENTS)
     if _KB_RECORDS_PATH.exists():
         records = json.loads(_KB_RECORDS_PATH.read_text(encoding="utf-8"))

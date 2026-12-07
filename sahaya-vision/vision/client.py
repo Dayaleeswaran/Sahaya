@@ -1,4 +1,4 @@
-"""Shared Gemini client for sahaya-vision, matching sahaya-voice's auth pattern."""
+"""Gemini client for standalone vision workflows."""
 
 import os
 from pathlib import Path
@@ -6,11 +6,13 @@ from pathlib import Path
 from dotenv import load_dotenv
 from google import genai
 
-# Load sahaya-voice/.env by default if present, or local .env
-_VOICE_ENV = Path(__file__).resolve().parents[2] / "sahaya-voice" / ".env"
-if _VOICE_ENV.exists():
-    load_dotenv(_VOICE_ENV, override=False)
-load_dotenv(override=False)
+_ROOT = Path(__file__).resolve().parents[2]
+for _env_path in (_ROOT / "sahaya-api" / ".env", _ROOT / "sahaya-voice" / ".env"):
+    if _env_path.is_file():
+        load_dotenv(_env_path, override=False)
+        break
+else:
+    load_dotenv(override=False)
 
 DEFAULT_VISION_MODEL = os.getenv("VISION_MODEL", os.getenv("CHAT_MODEL", "gemini-3.5-flash-lite"))
 

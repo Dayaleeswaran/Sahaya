@@ -19,15 +19,13 @@ import json
 import math
 import os
 import sys
-from pathlib import Path
 from urllib.parse import urlparse
 
-from dotenv import load_dotenv
 from loguru import logger
 
-load_dotenv(override=True)
+from app.settings import API_DIR
 
-KB_DIR = Path(__file__).parent / "kb"
+KB_DIR = API_DIR / "data" / "kb"
 RECORDS_FILE = KB_DIR / "records.json"
 INDEX_FILE = KB_DIR / "index.json"
 EMBED_MODEL = os.getenv("EMBED_MODEL", "gemini-embedding-2")
@@ -95,7 +93,7 @@ def _hash(text: str) -> str:
 
 # ---------------------------------------------------------------------------------------------- embeddings
 def _client():
-    from chat import _get_client  # same Vertex / AI Studio setup as the chat agent
+    from .chat import _get_client  # same Vertex / AI Studio setup as the chat agent
     return _get_client()
 
 
@@ -167,7 +165,7 @@ async def search(query: str, lang: str = "en") -> dict:
                         key=lambda x: x[0], reverse=True)
         method, min_score = "meaning", MIN_SCORE
     except Exception as e:
-        logger.warning(f"Embedding search unavailable ({type(e).__name__}: {e}); using keywords")
+        logger.warning("Embedding search unavailable ({}); using keywords", type(e).__name__)
         scored = sorted(_keyword_scores(query), key=lambda x: x[0], reverse=True)
         method, min_score = "keywords", 0.1
 

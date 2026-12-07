@@ -1,6 +1,6 @@
-"""Sahaya WhatsApp text chat: Gemini + the same search_gov_kb tool the voice bot uses.
+"""Shared Sahaya text chat, grounded in the same knowledge base as voice calls.
 
-Local test:  python chat.py "mage NIC eka nathi una, mokada karanna one?"
+Local test:  python -m app.services.chat "mage NIC eka nathi una, mokada karanna one?"
 """
 
 import asyncio
@@ -11,16 +11,14 @@ import sys
 import unicodedata
 from collections import defaultdict, deque
 
-from dotenv import load_dotenv
 from google import genai
 from google.genai import types
 from loguru import logger
 
-from office import find_office
-from prompt import CHAT_INSTRUCTION
-from tools import search_gov_kb
+from .office import find_office
+from .prompt import CHAT_INSTRUCTION
+from .tools import search_gov_kb
 
-load_dotenv(override=True)
 # We keep our own per-user history, so the SDK's "use Chat for AFC" advice doesn't apply.
 logging.getLogger("google_genai.models").setLevel(logging.ERROR)
 
@@ -195,7 +193,7 @@ async def _match_style(user_text: str, answer: str) -> str:
                 config=types.GenerateContentConfig(temperature=0 if attempt == 0 else 0.3),
             )
         except Exception as e:
-            logger.warning(f"Style pass skipped: {e}")
+            logger.warning("Chat style pass skipped ({})", type(e).__name__)
             return answer
         restored = _faithful(answer, _tidy(response.text or ""))
         echoed = restored is not None and _same_words(restored, user_text) and not _same_words(answer, user_text)
@@ -255,7 +253,7 @@ async def translate(text: str, lang: str) -> str | None:
             logger.warning(f"Translation attempt {attempt + 1} had letters from other scripts or changed a link or "
                            f"number; retrying")
         except Exception as e:
-            logger.warning(f"Translation attempt {attempt + 1} failed: {e}")
+            logger.warning("Translation attempt {} failed ({})", attempt + 1, type(e).__name__)
     return None
 
 
@@ -279,7 +277,7 @@ async def transcribe(audio: bytes, mime_type: str = "audio/ogg") -> str | None:
         text = (response.text or "").strip()
         return text or None
     except Exception as e:
-        logger.error(f"Transcription failed: {type(e).__name__}: {e}")
+        logger.error("Transcription failed ({})", type(e).__name__)
         return None
 
 
@@ -295,11 +293,12 @@ async def reply(user_id: str, text: str, extra_tools: list | None = None) -> str
     target = _target_style(text)
     hint = f"\n\n[Reply language: {target} — {_TARGET_NOTES[target]}]"
     contents = list(history) + [types.Content(role="user", parts=[types.Part(text=text + hint)])]
+    model = os.getenv("CHAT_MODEL", "gemini-3.5-flash-lite")
 
     try:
         response = await _get_client().aio.models.generate_content(
             # flash-lite answers in seconds; gemini-3.8-flash was taking 1-2+ minutes per reply.
-            model=os.getenv("CHAT_MODEL", "gemini-3.5-flash-lite"),
+            model=model,
             contents=contents,
             config=types.GenerateContentConfig(
                 system_instruction=CHAT_INSTRUCTION,
@@ -311,8 +310,24 @@ async def reply(user_id: str, text: str, extra_tools: list | None = None) -> str
         if answer and _needs_style_pass(text, answer):
             answer = await _match_style(text, answer)  # the fast model tends to paste English records as-is
         answer = _whatsapp_format(answer) or FALLBACK_REPLY
-    except Exception as e:
-        logger.error(f"Chat model error: {e}")
+    except Exception as error:
+        details = getattr(error, "details", None)
+        response_error = details.get("error", {}) if isinstance(details, dict) else {}
+        error_info = response_error.get("details") if isinstance(response_error, dict) else None
+        reasons = [
+            entry["reason"]
+            for entry in (error_info if isinstance(error_info, list) else [])
+            if isinstance(entry, dict)
+            and isinstance(entry.get("reason"), str)
+            and re.fullmatch(r"[A-Z][A-Z0-9_]{0,63}", entry["reason"])
+        ]
+        logger.error(
+            "Chat model {} failed ({}, code={}, reason={})",
+            model,
+            type(error).__name__,
+            getattr(error, "code", None),
+            ", ".join(reasons) or "unavailable",
+        )
         return FALLBACK_REPLY
 
     history.append(types.Content(role="user", parts=[types.Part(text=text)]))

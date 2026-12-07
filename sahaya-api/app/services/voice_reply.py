@@ -16,7 +16,7 @@ import numpy as np
 from google.genai import types
 from loguru import logger
 
-from chat import _get_client
+from .chat import _get_client
 
 TTS_RATE = 24000
 MAX_SPOKEN_CHARS = 900  # a voice note of about one minute; the full details are in the text message
@@ -85,7 +85,7 @@ async def speak(text: str) -> tuple[bytes, int] | None:
             return None
         return _to_ogg_opus(pcm), max(1, round(len(pcm) / 2 / TTS_RATE))
     except Exception as e:
-        logger.warning(f"Voice reply skipped: {type(e).__name__}: {e}")
+        logger.warning("Voice reply skipped ({})", type(e).__name__)
         return None
 
 

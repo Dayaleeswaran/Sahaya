@@ -18,7 +18,7 @@ from collections.abc import Awaitable, Callable
 import httpx
 from loguru import logger
 
-import kb
+from . import kb
 
 CACHE_DIR = kb.KB_DIR / "forms_cache"
 MAX_BYTES = 15 * 1024 * 1024          # Telegram and phones handle this easily; official forms are 0.1–5 MB
@@ -72,7 +72,7 @@ async def fetch(url: str) -> bytes | None:
             logger.warning(f"Form download not usable: HTTP {r.status_code}, {len(data)} bytes, pdf={data[:4] == b'%PDF'}")
             return None
     except Exception as e:
-        logger.warning(f"Form download failed: {type(e).__name__}: {e}")
+        logger.warning("Form download failed ({})", type(e).__name__)
         return None
     CACHE_DIR.mkdir(exist_ok=True)
     path.write_bytes(data)
@@ -112,7 +112,7 @@ async def send_forms(record_id: str, which: str, send_file: SendFile, send_text:
                                                          "official link.)")
                 links.append(form["name"])
         except Exception as e:
-            logger.error(f"Sending form failed: {type(e).__name__}: {e}")
+            logger.error("Sending form failed ({})", type(e).__name__)
             links.append(form["name"])
     logger.info(f"send_form({record_id}): {len(sent)} file(s), {len(links)} link-only")
     return {"sent": bool(sent or links), "sent_as_pdf": sent, "sent_as_link_only": links,

@@ -1,6 +1,6 @@
 """Sahaya voice bot: Pipecat + Gemini Live.
 
-Run:  python bot.py      then open http://localhost:7860 and click Connect.
+Run:  python -m app.services.voice      then open http://localhost:7860 and click Connect.
 """
 
 import asyncio
@@ -16,8 +16,7 @@ for _stream in (sys.stdout, sys.stderr):
         _stream.reconfigure(encoding="utf-8", errors="replace")
 
 import certifi
-from dotenv import load_dotenv
-from loguru import logger
+from loguru import logger as base_logger
 from pipecat.frames.frames import LLMRunFrame
 from pipecat.pipeline.pipeline import Pipeline
 from pipecat.pipeline.runner import PipelineRunner
@@ -37,11 +36,11 @@ from pipecat.turns.user_stop import SpeechTimeoutUserTurnStopStrategy
 from pipecat.turns.user_turn_strategies import UserTurnStrategies
 from pipecat.transports.websocket.fastapi import FastAPIWebsocketParams
 
-from prompt import GREETING_TRIGGER, SYSTEM_INSTRUCTION
-from quiet import QuietMode
-from tools import TOOLS, CallContext, make_tools
+from .prompt import GREETING_TRIGGER, SYSTEM_INSTRUCTION
+from .quiet import QuietMode
+from .tools import TOOLS, CallContext, make_tools
 
-load_dotenv(override=True)
+logger = base_logger.bind(service="voice")
 
 
 # ---- Fast call start ------------------------------------------------------------------------------------------------
@@ -62,7 +61,8 @@ def _cached_vertex_credentials(credentials=None, credentials_path=None):
         return _creds
 
 
-GeminiLiveVertexLLMService._get_credentials = staticmethod(_cached_vertex_credentials)
+class _CachedVertexVoice(GeminiLiveVertexLLMService):
+    _get_credentials = staticmethod(_cached_vertex_credentials)
 
 
 # The Google client also loads the certificate store twice for every new call (~2 s, also blocking the event loop).
@@ -88,13 +88,13 @@ def _http_options() -> dict:
 
 def warm_up():
     """Get the Google token and certificates ready before the first call (call once at startup, e.g. in a thread)."""
-    _shared_ssl_ctx()
-    if os.getenv("USE_VERTEX", "true").lower() == "true":
-        try:
+    try:
+        _shared_ssl_ctx()
+        if os.getenv("USE_VERTEX", "true").lower() == "true" and os.getenv("GOOGLE_CLOUD_PROJECT"):
             _cached_vertex_credentials()
             logger.info("Vertex AI token ready")
-        except Exception as e:
-            logger.warning(f"Could not get the Vertex AI token in advance: {e}")
+    except Exception as error:
+        logger.warning("Could not warm up voice authentication ({})", type(error).__name__)
 
 
 async def keep_warm(every_secs: int = 20 * 60):
@@ -119,8 +119,8 @@ def make_llm(tools=None):
             settings.model = model
         project = os.environ["GOOGLE_CLOUD_PROJECT"]
         location = os.getenv("GOOGLE_CLOUD_LOCATION", "us-central1")
-        logger.info(f"Gemini Live via Vertex AI: project={project} location={location}")
-        llm = GeminiLiveVertexLLMService(
+        logger.info(f"Gemini Live via Vertex AI in {location}")
+        llm = _CachedVertexVoice(
             project_id=project,
             location=location,
             system_instruction=SYSTEM_INSTRUCTION,

@@ -17,9 +17,9 @@ from pipecat.adapters.llm.schemas.function_schema import FunctionSchema
 from pipecat.adapters.llm.schemas.tools_schema import ToolsSchema
 from pipecat.services.llm_service import FunctionCallParams
 
-import forms
-import kb
-from office import find_office
+from . import forms
+from . import kb
+from .office import find_office
 
 async def search_gov_kb(query: str, lang: str = "en") -> dict:
     """Find the Sri Lankan government service record (steps, documents, fees, where to apply, official source) for a
@@ -36,7 +36,7 @@ async def _search_gov_kb_handler(params: FunctionCallParams, ctx: "CallContext |
     query = params.arguments.get("query", "")
     lang = params.arguments.get("lang", "en")
     result = await search_gov_kb(query, lang)
-    logger.info(f"search_gov_kb(query={query!r}, lang={lang!r}) -> found={result['found']}")
+    logger.info("Knowledge lookup finished (found={})", result["found"])
     if ctx is not None and result.get("record_id"):
         ctx.remember("service", result["record_id"], result)  # remembered for "send the details to my chat"
     await params.result_callback(result)
@@ -203,7 +203,7 @@ async def _deliver(ctx: CallContext, body: str, lang: str):
     """Translate (Sinhala/Tamil) and send. A failed or messy translation falls back to the English text."""
     text, used = body, "en"
     if lang in ("si", "ta"):
-        from chat import translate  # local import: chat imports this module
+        from .chat import translate  # local import: chat imports this module
         translated = await translate(body, lang)
         if translated:
             text, used = translated, lang
@@ -212,7 +212,7 @@ async def _deliver(ctx: CallContext, body: str, lang: str):
         await ctx.send(header + "\n\n" + text)
         logger.info(f"send_to_chat: sent {len(ctx.services)} service(s), {len(ctx.offices)} office(s) in {used}")
     except Exception as e:
-        logger.error(f"send_to_chat failed: {type(e).__name__}: {e}")
+        logger.error("Could not send details to chat ({})", type(e).__name__)
 
 
 async def _send_to_chat_handler(params: FunctionCallParams, ctx: CallContext):

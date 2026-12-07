@@ -16,12 +16,9 @@ import time
 from difflib import SequenceMatcher
 
 import aiohttp
-from dotenv import load_dotenv
 from google import genai
 from google.genai import types
 from loguru import logger
-
-load_dotenv(override=True)
 
 CONFIRM_NOTE = "Found with a web search. Please call the office to confirm before you travel."
 _client: genai.Client | None = None
@@ -126,7 +123,7 @@ async def _maps_details(office: str | None, district: str | None, place: str, wo
         )
         chunks = response.candidates[0].grounding_metadata.grounding_chunks or []
     except Exception as e:
-        logger.warning(f"Maps lookup for {office!r} failed: {type(e).__name__}: {e}")
+        logger.warning("Maps lookup failed ({})", type(e).__name__)
         return None
     listing = next((ch.maps for ch in chunks if getattr(ch, "maps", None) and ch.maps.uri), None)
     if listing is None:
@@ -211,7 +208,7 @@ async def _osm_reverse(lat: float, lon: float) -> dict | None:
             ) as resp:
                 address = (await resp.json()).get("address", {})
     except Exception as e:
-        logger.warning(f"OpenStreetMap lookup failed: {type(e).__name__}: {e}")
+        logger.warning("OpenStreetMap lookup failed ({})", type(e).__name__)
         return None
     place = next((address[k] for k in ("village", "town", "city", "suburb", "hamlet") if address.get(k)), None)
     district = address.get("state_district") or address.get("county")
@@ -245,7 +242,7 @@ async def place_from_location(lat: float, lon: float) -> dict | None:
         )
         fields = _parse_lines(response.text, require_status=False)
     except Exception as e:
-        logger.warning(f"Location lookup failed: {type(e).__name__}: {e}")
+        logger.warning("Location lookup failed ({})", type(e).__name__)
         return None
     if not fields.get("place"):
         return None
@@ -291,7 +288,7 @@ async def find_office(place: str, lang: str = "en") -> dict:
             )
             data = _parse_lines(response.text)
         except Exception as e:
-            logger.error(f"find_office({place!r}) attempt {attempt + 1} failed: {type(e).__name__}: {e}")
+            logger.error("Office lookup attempt {} failed ({})", attempt + 1, type(e).__name__)
             continue
         sources = _sources(response)
         if sources or not (data.get("status") or "").lower().startswith("found"):
@@ -312,7 +309,7 @@ async def find_office(place: str, lang: str = "en") -> dict:
         maps = next((m for m in found if _same_office(data["office"], m.get("name") or m["maps_title"])), None)
         if not maps:
             # The by-place search found no listing (it is sometimes flaky) or a different office: ask by office name.
-            logger.info(f"Maps by place gave {[m['maps_title'] for m in found]}; looking up {data['office']!r} by name")
+            logger.info("Retrying office lookup by office name")
             maps = await _maps_details(data["office"], data.get("district"), place)
         details = {k: (maps or {}).get(k) or data.get(k) for k in ("address", "phone", "hours")}
         if maps:
@@ -342,8 +339,8 @@ async def find_office(place: str, lang: str = "en") -> dict:
 
     if not maps_task.done():
         maps_task.cancel()  # not needed (ambiguous / not found)
-    logger.info(f"find_office({place!r}) ->{result.get('office') or ('ambiguous' if result.get('ambiguous') else 'not found')}"
-                f" | official source: {official}")
+    logger.info("Office lookup finished (found={}, ambiguous={}, official source={})",
+                result.get("found", False), result.get("ambiguous", False), official)
     _cache[key] = result
     return result
 

@@ -14,3 +14,9 @@ sahaya-vision/data/forms/*.pdf
 sahaya-vision/data/fonts/*.ttf
 sahaya-vision/demo_ui.py
 sahaya-vision/test_vision.py
+/sahaya-voice/.env
+/sahaya-voice/.venv/
+/sahaya-voice/*.session
+/sahaya-voice/*.session-journal
+/sahaya-voice/kb/index.json
+/sahaya-voice/kb/forms_cache/
