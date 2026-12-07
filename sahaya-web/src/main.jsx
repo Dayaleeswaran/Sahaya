@@ -1,5 +1,20 @@
 import { createRoot } from 'react-dom/client'
-import App from './App.jsx'
 import './styles.css'
 
-createRoot(document.getElementById('root')).render(<App />)
+const root = createRoot(document.getElementById('root'))
+const route = window.location.pathname.replace(/\/$/, '')
+
+if (route === '/simulator') {
+  window.history.replaceState(window.history.state, '', `/assistant${window.location.search}${window.location.hash}`)
+}
+
+if (route === '/assistant' || route === '/simulator') {
+  document.body.classList.remove('intro-lock')
+  document.title = 'Sahaya Assistant'
+  const callFirst = new URLSearchParams(window.location.search).get('mode') === 'call'
+  import('./features/assistant/AssistantPage.jsx').then(({ default: AssistantPage }) => {
+    root.render(<AssistantPage callFirst={callFirst} />)
+  })
+} else {
+  import('./App.jsx').then(({ default: App }) => { root.render(<App />) })
+}

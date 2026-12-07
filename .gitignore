@@ -1,4 +1,5 @@
 node_modules/
+/sahaya-web/.env*.local
 dist/
 *.mp4
 *.mov
@@ -8,9 +9,3 @@ ProjectContext/
 *.egg-info/
 __pycache__/
 *.pyc
-sahaya-vision/data/samples/
-sahaya-vision/data/test_output/
-sahaya-vision/data/forms/*.pdf
-sahaya-vision/data/fonts/*.ttf
-sahaya-vision/demo_ui.py
-sahaya-vision/test_vision.py

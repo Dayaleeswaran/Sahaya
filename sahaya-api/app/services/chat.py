@@ -1,0 +1,342 @@
+"""Shared Sahaya text chat, grounded in the same knowledge base as voice calls.
+
+Local test:  python -m app.services.chat "mage NIC eka nathi una, mokada karanna one?"
+"""
+
+import asyncio
+import logging
+import os
+import re
+import sys
+import unicodedata
+from collections import defaultdict, deque
+
+from google import genai
+from google.genai import types
+from loguru import logger
+
+from .office import find_office
+from .prompt import CHAT_INSTRUCTION
+from .tools import search_gov_kb
+
+# We keep our own per-user history, so the SDK's "use Chat for AFC" advice doesn't apply.
+logging.getLogger("google_genai.models").setLevel(logging.ERROR)
+
+MAX_TURNS = 10  # remembered user+assistant pairs per WhatsApp user
+FALLBACK_REPLY = (
+    "Sorry, I couldn't answer just now. Please try again in a minute, or contact your Divisional Secretariat."
+)
+
+_client: genai.Client | None = None
+_history: dict[str, deque] = defaultdict(lambda: deque(maxlen=MAX_TURNS * 2))
+
+
+def _get_client() -> genai.Client:
+    global _client
+    if _client is None:
+        if os.getenv("USE_VERTEX", "true").lower() == "true":
+            _client = genai.Client(
+                vertexai=True,
+                project=os.environ["GOOGLE_CLOUD_PROJECT"],
+                location=os.getenv("CHAT_LOCATION", "global"),
+            )
+        else:
+            _client = genai.Client(api_key=os.environ["GOOGLE_API_KEY"])
+    return _client
+
+
+def _whatsapp_format(text: str) -> str:
+    """Turn Markdown into WhatsApp style: **bold** -> *bold*, headings -> bold lines, '* item' -> '• item'."""
+    text = re.sub(r"\*\*(.+?)\*\*", r"*\1*", text)
+    text = re.sub(r"^#{1,6}\s*(.+)$", r"*\1*", text, flags=re.MULTILINE)
+    text = re.sub(r"^\s*[*-]\s+", "• ", text, flags=re.MULTILINE)
+    return text
+
+
+STYLE_PROMPT = """\
+You fix the language of an assistant's chat reply. You never answer the user yourself.
+
+Target language: {target}
+({target_note})
+
+Output the ASSISTANT REPLY below in the target language, with the same meaning. If it is already in the target
+language, output it unchanged. Translate every sentence, step, document name and note. Keep office names, place
+names, "NIC", every number (fees, phone numbers, dates, times), link markers like [[L1]], emoji, source names
+(e.g. "Google Maps") and the *bold* / numbered / • list formatting exactly. Do not add or remove any facts.
+Output only the rewritten reply.
+
+ASSISTANT REPLY:
+{reply}"""
+
+_TARGET_NOTES = {
+    "English": "plain, simple English",
+    "Singlish": "Sinhala words written in English letters, e.g. \"Oyage NIC eka nathi unama karanna one deval:\" "
+                "(in Singlish \"mama\" means \"I\")",
+    "Tanglish": "Tamil words written in English letters, e.g. \"Ungal NIC tholainjiruchu na, neenga seiya vendiyathu:\"",
+    "Sinhala": "Sinhala script (සිංහල)",
+    "Tamil": "Tamil script (தமிழ்)",
+}
+
+_SI = re.compile(r"[඀-෿]")
+_TA = re.compile(r"[஀-௿]")
+
+# Common Sinhala / Tamil words people type in English letters. A message with none of them is treated as English.
+_SINGLISH = set("""eka ekak ekata ekka mage mata mama oya oyage oyata oyala api apita mokada mokakda monawada kohomada
+koheda kohenda kiyada kiyanna karanna karanne karapu karala nathi naththe naha una wuna unama giya wela wenna
+puluwanda puluwan puluwand denna dennako ganna gannako yanna evanna ewanna ewanawada thiyenawa tiyenawa thiyanawa
+thiyenne tiyenne gana ganna oneda onida ona oni ane aney hari harida neda nedda ithin dan ada heta wage nisa
+walata wala ge gihin aran kiyala balanna danna dannawa""".split())
+_TANGLISH = set("""en enna ennai enakku ungal unga ungalukku ungaloda naan nan naanga pannanum pannunga panna panren
+pannalam kaanom kaanala venum vendum irukku iruku illa illai epdi eppadi enga engae yenna sollunga anuppunga
+tholainjiruchu tholanjiruchu tholanjirichu tholainthathu seiyanum seiyya aachu achu poganum vanakkam nandri sari
+ippo inga anga aana athu ithu edhu yaaru""".split())
+
+
+# A message that is only a greeting (any language) gets this English welcome; after that Sahaya follows the user's
+# language. Fixed text: instant, and the same on every channel.
+_GREETING_WORDS = set("""hi hii hiii hey heyy hello helo hallo hai hay yo ayubowan ayubowan aayubowan vanakkam vanakam
+namaste namaskaram good morning afternoon evening day sahaya there dear sir madam miss bro""".split()) | {
+    "ආයුබෝවන්", "හායි", "හලෝ", "හෙලෝ", "වණක්කම්", "வணக்கம்", "ஹாய்", "ஹலோ", "ஆயுபோவன்"}
+GREETING_REPLY = (
+    "Hello! 👋 I'm *Sahaya*, your assistant for Sri Lankan government services — NIC, passports, driving licences, "
+    "birth, marriage and death certificates, vehicle transfers and more.\n"
+    "You can write to me in English, සිංහල or தமிழ் (Singlish and Tanglish are fine too). How can I help you?"
+)
+
+
+def is_greeting(text: str) -> bool:
+    """True if the message is only a greeting such as "hi", "hello Sahaya", "ayubowan", "வணக்கம்" (with emoji/punctuation)."""
+    # Split on spaces/punctuation only: Sinhala and Tamil vowel signs are not "word" characters for \w.
+    words = [w for w in re.split(r"[\s.,!?;:'\"()\-–—]+", text.lower()) if w]
+    words = [w for w in words if any(unicodedata.category(c)[0] == "L" for c in w)]  # drop emoji-only parts
+    return bool(words) and len(words) <= 4 and all(w in _GREETING_WORDS for w in words)
+
+
+def _target_style(user_text: str) -> str:
+    """The language the reply must be in, decided from the user's latest message (not the chat history)."""
+    if _SI.search(user_text):
+        return "Sinhala"
+    if _TA.search(user_text):
+        return "Tamil"
+    words = re.findall(r"[a-z]+", user_text.lower())
+    si, ta = sum(w in _SINGLISH for w in words), sum(w in _TANGLISH for w in words)
+    if si or ta:
+        return "Singlish" if si >= ta else "Tanglish"
+    return "English"
+
+
+def _needs_style_pass(user_text: str, answer: str) -> bool:
+    """Skip the extra step when it can't change anything: a script message whose reply is already in that script."""
+    if _SI.search(user_text) or _TA.search(user_text):
+        words = re.findall(r"[A-Za-z]{3,}", re.sub(r"https?://\S+", "", answer))
+        return len(words) > 12  # many English words left in a Sinhala/Tamil reply
+    return True  # Latin letters: English, Singlish or Tanglish — the reply may follow older messages, so check
+
+
+_LINK = re.compile(r"https?://[^\s)>\]]+")
+
+
+def _mask_links(text: str) -> tuple[str, list[str]]:
+    """Swap links (official sources, forms) for [[L1]], [[L2]]… so a rewrite/translation can't shorten or change them."""
+    links = _LINK.findall(text)
+    for i, link in enumerate(links, 1):
+        text = text.replace(link, f"[[L{i}]]", 1)
+    return text, links
+
+
+def _unmask_links(text: str, links: list[str]) -> str | None:
+    """Put the exact links back. None if the model dropped a marker or wrote a link of its own."""
+    if _LINK.search(text) or any(f"[[L{i}]]" not in text for i in range(1, len(links) + 1)):
+        return None
+    for i, link in enumerate(links, 1):
+        text = text.replace(f"[[L{i}]]", link)
+    return text
+
+
+def _numbers(text: str) -> set[str]:
+    """Every number in the text (fees, phone numbers, dates, times), outside links. A rewrite must keep them all."""
+    return {n.replace(",", "") for n in re.findall(r"\d+(?:[.,]\d+)*", _LINK.sub("", text))}
+
+
+def _tidy(text: str) -> str:
+    """Remove the <<< >>> delimiters and invisible characters a model sometimes copies into its answer."""
+    text = re.sub(r"[​⁠﻿]", "", text.strip())
+    return text.removeprefix("<<<").removesuffix(">>>").strip()
+
+
+def _same_words(a: str, b: str) -> bool:
+    """True if two texts are the same words (ignoring case and punctuation) — catches a rewrite that just repeats
+    the user's message instead of rewriting the reply."""
+    words = lambda t: re.findall(r"\w+", t.lower())
+    return words(a) == words(b) or (len(words(b)) >= 2 and words(a)[:len(words(b))] == words(b))
+
+
+def _faithful(original: str, rewritten: str | None) -> str | None:
+    """The rewritten text with the exact links put back, or None if a link or any number (fee, phone, date) changed."""
+    if not rewritten:
+        return None
+    masked, links = _mask_links(original)
+    restored = _unmask_links(rewritten, links)
+    if restored is None or _numbers(restored) != _numbers(original):
+        return None
+    return restored
+
+
+async def _match_style(user_text: str, answer: str) -> str:
+    masked, _ = _mask_links(answer)
+    target = _target_style(user_text)
+    for attempt in range(2):
+        try:
+            response = await _get_client().aio.models.generate_content(
+                model=os.getenv("STYLE_MODEL", "gemini-3.5-flash-lite"),
+                contents=STYLE_PROMPT.format(target=target, target_note=_TARGET_NOTES[target], reply=masked),
+                config=types.GenerateContentConfig(temperature=0 if attempt == 0 else 0.3),
+            )
+        except Exception as e:
+            logger.warning("Chat style pass skipped ({})", type(e).__name__)
+            return answer
+        restored = _faithful(answer, _tidy(response.text or ""))
+        echoed = restored is not None and _same_words(restored, user_text) and not _same_words(answer, user_text)
+        if restored is not None and not echoed:
+            return restored
+        logger.warning(f"Style pass attempt {attempt + 1} changed a link or a number (fee/phone/date); retrying")
+    return answer  # never send a rewritten fee or link: the original reply is correct
+
+
+TRANSLATE_PROMPT = """\
+You are translating a WhatsApp/Telegram message for a Sri Lankan citizen into {language}.
+Translate every sentence and label (steps, document names, "Documents:", "Office:", "Source:", the note about
+calling to confirm). Keep exactly as they are: office names, place names, "NIC", phone numbers, opening hours,
+link markers like [[L1]], emoji, source names like "Google Maps" or "ds.gov.lk", and the *bold* / numbered / • list formatting.
+Do not add or remove any facts. Reply with the translated message only — no quotes, no explanations.
+
+Message to translate:
+{text}"""
+
+
+_SCRIPT = {"si": (0x0D80, 0x0DFF), "ta": (0x0B80, 0x0BFF)}
+
+
+def _clean_script(text: str, lang: str) -> bool:
+    """True if every letter is Latin, Sinhala or Tamil (office names can contain either Sri Lankan script).
+    Catches flash-lite slips such as Arabic, Telugu, Malayalam or Myanmar letters inside a Sinhala/Tamil word."""
+    def ok(c: str) -> bool:
+        cp = ord(c)
+        return (
+            cp < 0x0250                              # Latin incl. accents
+            or any(lo <= cp <= hi for lo, hi in _SCRIPT.values())
+            or 0xFE00 <= cp <= 0xFE0F                # emoji variation selectors (e.g. in 🗺️)
+            or c in "‌‍"                   # joiners used in Sinhala
+            or unicodedata.category(c)[0] not in "LM"  # digits, punctuation, symbols, emoji
+        )
+    return all(ok(c) for c in text) and "_" not in re.sub(r"https?://\S+", "", text)
+
+
+async def translate(text: str, lang: str) -> str | None:
+    """Translate a details message into Sinhala ("si") or Tamil ("ta") script.
+    Returns None if no clean translation could be made (the caller then sends the English text)."""
+    language = {"si": "Sinhala (Sinhala script)", "ta": "Tamil (Tamil script)"}.get(lang)
+    if not language:
+        return text
+    masked, links = _mask_links(text)
+    for attempt in range(2):
+        try:
+            response = await _get_client().aio.models.generate_content(
+                # gemini-3.5-flash: clean Sinhala/Tamil in ~10 s; flash-lite was faster but mixed in other scripts.
+                model=os.getenv("TRANSLATE_MODEL", "gemini-3.5-flash"),
+                contents=TRANSLATE_PROMPT.format(language=language, text=masked),
+                config=types.GenerateContentConfig(temperature=0),
+            )
+            out = _faithful(text, _tidy(response.text or ""))
+            if out and _clean_script(out, lang):
+                return out
+            logger.warning(f"Translation attempt {attempt + 1} had letters from other scripts or changed a link or "
+                           f"number; retrying")
+        except Exception as e:
+            logger.warning("Translation attempt {} failed ({})", attempt + 1, type(e).__name__)
+    return None
+
+
+TRANSCRIBE_PROMPT = """\
+Transcribe this voice message word for word. NEVER translate.
+First decide which language was actually spoken (English, Sinhala or Tamil), then write it in that language:
+- English speech -> English text (even if the speaker has a Sri Lankan accent).
+- Sinhala speech -> Sinhala script. Tamil speech -> Tamil script.
+- English words mixed into Sinhala or Tamil speech -> keep those words in English letters.
+Reply with the transcript only — no notes, no labels. If nothing clear was said, reply with an empty line."""
+
+
+async def transcribe(audio: bytes, mime_type: str = "audio/ogg") -> str | None:
+    """Text of a voice note (any of Sahaya's languages), or None if nothing clear was said."""
+    try:
+        response = await _get_client().aio.models.generate_content(
+            model=os.getenv("TRANSCRIBE_MODEL", "gemini-3.5-flash-lite"),
+            contents=[types.Part.from_bytes(data=audio, mime_type=mime_type), TRANSCRIBE_PROMPT],
+            config=types.GenerateContentConfig(temperature=0),
+        )
+        text = (response.text or "").strip()
+        return text or None
+    except Exception as e:
+        logger.error("Transcription failed ({})", type(e).__name__)
+        return None
+
+
+async def reply(user_id: str, text: str, extra_tools: list | None = None) -> str:
+    """Answer one text message, keeping a short per-user history.
+    extra_tools: channel-specific Python functions the model may call (e.g. Telegram's call_me_back)."""
+    history = _history[user_id]
+    if is_greeting(text):  # "hi" -> always start in English; the user's next message decides the language
+        history.append(types.Content(role="user", parts=[types.Part(text=text)]))
+        history.append(types.Content(role="model", parts=[types.Part(text=GREETING_REPLY)]))
+        return _whatsapp_format(GREETING_REPLY)
+    # Tell the model which language THIS message is in, so it doesn't carry on in the style of older messages.
+    target = _target_style(text)
+    hint = f"\n\n[Reply language: {target} — {_TARGET_NOTES[target]}]"
+    contents = list(history) + [types.Content(role="user", parts=[types.Part(text=text + hint)])]
+    model = os.getenv("CHAT_MODEL", "gemini-3.5-flash-lite")
+
+    try:
+        response = await _get_client().aio.models.generate_content(
+            # flash-lite answers in seconds; gemini-3.8-flash was taking 1-2+ minutes per reply.
+            model=model,
+            contents=contents,
+            config=types.GenerateContentConfig(
+                system_instruction=CHAT_INSTRUCTION,
+                # google-genai calls these Python functions automatically
+                tools=[search_gov_kb, find_office, *(extra_tools or [])],
+            ),
+        )
+        answer = (response.text or "").strip()
+        if answer and _needs_style_pass(text, answer):
+            answer = await _match_style(text, answer)  # the fast model tends to paste English records as-is
+        answer = _whatsapp_format(answer) or FALLBACK_REPLY
+    except Exception as error:
+        details = getattr(error, "details", None)
+        response_error = details.get("error", {}) if isinstance(details, dict) else {}
+        error_info = response_error.get("details") if isinstance(response_error, dict) else None
+        reasons = [
+            entry["reason"]
+            for entry in (error_info if isinstance(error_info, list) else [])
+            if isinstance(entry, dict)
+            and isinstance(entry.get("reason"), str)
+            and re.fullmatch(r"[A-Z][A-Z0-9_]{0,63}", entry["reason"])
+        ]
+        logger.error(
+            "Chat model {} failed ({}, code={}, reason={})",
+            model,
+            type(error).__name__,
+            getattr(error, "code", None),
+            ", ".join(reasons) or "unavailable",
+        )
+        return FALLBACK_REPLY
+
+    history.append(types.Content(role="user", parts=[types.Part(text=text)]))
+    history.append(types.Content(role="model", parts=[types.Part(text=answer)]))
+    return answer
+
+
+if __name__ == "__main__":
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(encoding="utf-8", errors="replace")
+    question = " ".join(sys.argv[1:]) or "I lost my NIC. What should I do?"
+    print(asyncio.run(reply("cli-test", question)))

@@ -1,4 +1,0 @@
-pipecat-ai[google,webrtc,runner]==1.17.0
-pipecat-ai-prebuilt==1.5.0
-python-dotenv
-py-tgcalls[telethon]==3.0.1

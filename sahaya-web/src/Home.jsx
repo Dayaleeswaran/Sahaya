@@ -42,7 +42,7 @@ export default function Home({ homeRef, entered }) {
             <a href="#how">How it works</a><a href="#services">Services</a>
             <a href="#documents">Documents</a><a href="#languages">Languages</a>
           </nav>
-          <a className="btn btn-primary" href="#how"><Phone />Call Sahaya</a>
+          <a className="btn btn-primary" href="/assistant?mode=call"><Phone />Call Sahaya</a>
         </div>
       </header>
 
@@ -56,8 +56,8 @@ export default function Home({ homeRef, entered }) {
             <p className="lede">A voice-first guide to Sri Lankan government services. Call or chat in your own
               language, check your papers and get the real form ready, so one office trip is enough.</p>
             <div className="cta">
-              <a className="btn btn-primary" href="#how"><Phone />Call Sahaya</a>
-              <a className="btn btn-ghost" href="#languages">Chat in your language</a>
+              <a className="btn btn-primary" href="/assistant?mode=call"><Phone />Call Sahaya</a>
+              <a className="btn btn-ghost" href="/assistant">Chat in your language</a>
             </div>
             <div className="langs" aria-label="Languages">
               <span className="chip si">සිංහල</span><span className="chip ta">தமிழ்</span>

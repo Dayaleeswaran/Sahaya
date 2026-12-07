@@ -1,0 +1,12 @@
+.env
+.venv/
+__pycache__/
+*.session
+*.session-journal
+logs/
+data/kb/index.json
+data/kb/forms_cache/
+data/vision/forms/
+data/vision/fonts/
+data/vision/samples/
+data/vision/test_output/

@@ -1,10 +1,9 @@
-// Floating "chat on WhatsApp" button: opens the Sahaya WhatsApp channel preview (sahaya-voice/whatsapp_server.py).
-const SIMULATOR_URL = import.meta.env.VITE_SIMULATOR_URL || 'http://localhost:7861/simulator'
+const WHATSAPP_URL = import.meta.env.VITE_WHATSAPP_URL
 
 export default function WhatsAppFab() {
   return (
-    <a className="wa-fab" href={SIMULATOR_URL} target="_blank" rel="noopener noreferrer"
-       aria-label="Chat or call Sahaya on WhatsApp (opens in a new tab)">
+    <a className="wa-fab" href={WHATSAPP_URL || '/assistant'} target={WHATSAPP_URL ? '_blank' : undefined}
+       rel={WHATSAPP_URL ? 'noopener noreferrer' : undefined} aria-label={WHATSAPP_URL ? 'Chat with Sahaya on WhatsApp' : 'Chat with Sahaya'}>
       <span className="wa-fab-label">Chat with Sahaya</span>
       <span className="wa-fab-icon" aria-hidden="true">
         <svg viewBox="0 0 32 32">
