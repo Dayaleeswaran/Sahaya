@@ -127,6 +127,7 @@ TOOLS = ToolsSchema(standard_tools=[search_gov_kb_schema, find_office_schema])
 @dataclass
 class CallContext:
     send: Callable[[str], Awaitable[None]] | None = None  # set only for channels that can message the caller
+    send_file: Callable[[bytes, str, str], Awaitable[None]] | None = None  # (pdf, file name, caption) — official forms
     services: dict = field(default_factory=dict)          # record_id -> search_gov_kb result
     offices: dict = field(default_factory=dict)           # office name -> find_office result
     order: list = field(default_factory=list)             # ("service"|"office", key), most recent last
@@ -279,4 +280,46 @@ def make_tools(ctx: CallContext) -> ToolsSchema:
             required=["what", "lang"],
             handler=send,
         ))
+    if ctx.send is not None and ctx.send_file is not None:
+        async def form(params):
+            await _send_form_handler(params, ctx)
+
+        tools.append(FunctionSchema(
+            name="send_form",
+            description=(
+                "Send the official application form (PDF from the government website, with its official link) to the "
+                "caller's chat. Call it when the caller asks for the form or a copy of the form. Only works for a "
+                "service found with search_gov_kb in this call."
+            ),
+            properties={
+                "record_id": {"type": "string",
+                              "description": "record_id from search_gov_kb. Leave empty for the last service discussed."},
+                "which": {"type": "string",
+                          "description": "Which form, if the caller named one (e.g. 'translation'). Empty = all."},
+            },
+            required=[],
+            handler=form,
+        ))
     return ToolsSchema(standard_tools=tools)
+
+
+async def _send_form_handler(params: FunctionCallParams, ctx: CallContext):
+    record_id = params.arguments.get("record_id") or next(
+        (key for kind, key in reversed(ctx.order) if kind == "service"), "")
+    record, available = forms.forms_of(record_id)
+    if record is None:
+        result = {"sent": False, "reason": "No service has been found in this call yet. Ask what they need and call "
+                                           "search_gov_kb first."}
+    elif not available:
+        result = {"sent": False, "reason": "This service has no downloadable form on the official website; the form "
+                                           "is given at the office."}
+    else:
+        picked = forms.choose(available, params.arguments.get("which", ""))
+        # Downloading takes a few seconds: send in the background so the caller isn't left in silence.
+        task = asyncio.create_task(forms.send_forms(record_id, params.arguments.get("which", ""), ctx.send_file, ctx.send))
+        _background.add(task)
+        task.add_done_callback(_background.discard)
+        result = {"sending": [f["name"] for f in picked],
+                  "note": "The form is on its way to the caller's chat (PDF with the official link) and will arrive "
+                          "in a few seconds."}
+    await params.result_callback(result)
