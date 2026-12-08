@@ -10,6 +10,7 @@
   --rule: #e2ddcd;
   --red: #a32b3d;
   --gutter: clamp(14px, 3vw, 32px);
+  --column: 780px;
   --serif: "Fraunces", Georgia, "Times New Roman", serif;
 
   height: 100dvh;
@@ -115,9 +116,10 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  width: min(100%, 780px);
+  /* same column as the composer below, so bubbles and the input line up edge to edge */
+  width: min(100% - 2 * var(--gutter), var(--column));
   margin: 0 auto;
-  padding: 24px var(--gutter) 18px;
+  padding: 24px 0 18px;
 }
 
 .sahaya-assistant .msg {
@@ -189,7 +191,7 @@
   border-top: 1px solid var(--rule);
   background: var(--app);
 }
-.sahaya-assistant .assistant-dock > * { width: min(100%, 780px); margin-inline: auto; }
+.sahaya-assistant .assistant-dock > * { width: min(100%, var(--column)); margin-inline: auto; }
 
 .sahaya-assistant .assistant-composer {
   display: flex;
