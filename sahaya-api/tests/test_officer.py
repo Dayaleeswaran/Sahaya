@@ -88,6 +88,20 @@ class OfficerTests(unittest.TestCase):
         self.assertEqual((new["id"], new["status"]), ("test_service", "needs_source"))
         self.assertEqual(self.client.post("/api/officer/records/test_service/approve", headers=headers).status_code, 409)
 
+    def test_internal_record_ids_are_not_shown_to_citizens(self):
+        ids = {r["id"] for r in kb.load_records()}
+        for record in kb.load_records():
+            kb.validate_record(record, ids)  # the shipped records name other services in words
+
+        body = self.fields("nic_lost", applies_when="The NIC is lost. (For a damaged card, see nic_damaged.)")
+        response = self.client.put("/api/officer/records/nic_lost", json=body, headers=self.auth())
+        self.assertEqual(response.status_code, 422)
+        self.assertIn("nic_damaged", response.json()["detail"])
+        self.assertEqual(self.saved("nic_lost")["status"], "approved")  # nothing saved
+
+        ok = self.fields("nic_lost", applies_when="The NIC is lost. (A damaged card is a different service.)")
+        self.assertEqual(self.client.put("/api/officer/records/nic_lost", json=ok, headers=self.auth()).status_code, 200)
+
     def test_draft_from_notice_saves_nothing(self):
         draft = officer.NoticeDraft(service="Renew a licence", applies_when="Expired licence", steps=["Apply"],
                                     documents=["Old licence", "NIC 199562304567"], fees="Rs. 500", processing_time="",
