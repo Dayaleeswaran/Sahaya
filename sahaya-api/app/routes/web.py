@@ -39,6 +39,13 @@ async def send_message(body: ChatMessage) -> ChatReply:
         return ChatReply(reply=await chat.reply(f"web:{body.session_id}", body.message))
 
 
+@router.get("/calls/ice")
+async def call_ice_servers(request: Request) -> dict:
+    """STUN/TURN servers for the browser's RTCPeerConnection (TURN is needed on mobile data)."""
+    calls: WebCalls = request.app.state.web_calls
+    return {"iceServers": await calls.ice.browser()}
+
+
 @router.post("/calls/offer")
 async def call_offer(body: CallOffer, request: Request) -> CallAnswer:
     calls: WebCalls = request.app.state.web_calls

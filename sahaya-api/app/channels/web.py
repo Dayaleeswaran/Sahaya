@@ -7,6 +7,7 @@ from OpenSSL import SSL
 from pipecat.runner.types import SmallWebRTCRunnerArguments
 from pipecat.transports.smallwebrtc.connection import SmallWebRTCConnection
 
+from app.channels.turn import IceServers
 from app.services.voice import pipeline
 from app.tasks import BackgroundTasks
 
@@ -36,7 +37,8 @@ async def chromium_dtls_compatibility():
 
 
 class WebCalls:
-    def __init__(self):
+    def __init__(self, ice: IceServers | None = None):
+        self.ice = ice or IceServers()
         self._peers: dict[str, SmallWebRTCConnection] = {}
         self._tasks = BackgroundTasks()
 
@@ -49,7 +51,7 @@ class WebCalls:
             lines = [line for line in lines if not (line.startswith("a=candidate:") and ".local" in line)]
             sdp = "\r\n".join(lines) + "\r\n"
 
-        peer = SmallWebRTCConnection(connection_timeout_secs=30)
+        peer = SmallWebRTCConnection(ice_servers=await self.ice.pipecat(), connection_timeout_secs=30)
 
         @peer.event_handler("closed")
         async def on_close(connection: SmallWebRTCConnection):
