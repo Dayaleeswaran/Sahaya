@@ -18,6 +18,7 @@ import hashlib
 import json
 import math
 import os
+import re
 import sys
 from urllib.parse import urlparse
 
@@ -45,17 +46,21 @@ def load_records() -> list[dict]:
     global _records
     if _records is None:
         records = json.loads(RECORDS_FILE.read_text(encoding="utf-8"))
+        ids = {r.get("id") for r in records}
         for r in records:
-            validate_record(r)
+            validate_record(r, ids)
         _records = records
     return _records
 
 
 STATUSES = ("draft", "approved", "needs_source")
+# Fields citizens read (in replies and the web panel): internal record ids like "nic_lost" must never appear in them.
+CITIZEN_TEXT = ("service", "applies_when", "steps", "documents", "fees", "where_to_apply", "processing_time", "office")
 
 
-def validate_record(r: dict):
-    """The rules every record must meet (used when loading the file and when an officer saves a record)."""
+def validate_record(r: dict, record_ids=()):
+    """The rules every record must meet (used when loading the file and when an officer saves a record).
+    record_ids: all record ids, so a cross-reference like "see nic_lost" in citizen-facing text is rejected."""
     missing = [f for f in REQUIRED if f not in r]
     if missing:
         raise ValueError(f"Record {r.get('id')!r} is missing {missing}")
@@ -67,6 +72,13 @@ def validate_record(r: dict):
         if not f.get("name") or not is_official_url(f.get("url", "")):
             raise ValueError(f"Record {r['id']!r}: form {f.get('name')!r} needs a name and an official "
                              f"https://….gov.lk link, got {f.get('url')!r}")
+    if record_ids:
+        texts = [r.get(f) for f in CITIZEN_TEXT]
+        text = "\n".join(t if isinstance(t, str) else "\n".join(map(str, t)) for t in texts if t)
+        leaked = sorted(i for i in record_ids if i and re.search(rf"(?<![\w-]){re.escape(i)}(?![\w-])", text))
+        if leaked:
+            raise ValueError(f"Record {r['id']!r} shows the internal id {leaked[0]!r} to citizens; "
+                             f"name the service in words instead")
 
 
 def is_official_url(url: str) -> bool:

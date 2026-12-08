@@ -41,7 +41,7 @@ async def send_message(body: ChatMessage) -> ChatReply:
     details: dict = {}
     with logger.contextualize(service="web"):
         answer = await chat.reply(f"web:{body.session_id}", body.message, details=details)
-    return ChatReply(reply=answer, details=details or None)
+    return ChatReply(reply=chat.linked(answer), details=details or None)
 
 
 @router.get("/calls/ice")

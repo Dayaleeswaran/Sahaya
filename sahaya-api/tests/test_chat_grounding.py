@@ -39,6 +39,27 @@ class ApprovalLineTests(unittest.TestCase):
                          "Hi\n✅ x")
 
 
+class ScriptTests(unittest.TestCase):
+    def test_wrong_script(self):
+        self.assertTrue(chat._wrong_script("Tanglish", "Engu விண்ணப்பிக்க (Where to apply):"))
+        self.assertTrue(chat._wrong_script("Singlish", "Oyage හැඳුනුම්පත nathi unama"))
+        self.assertFalse(chat._wrong_script("Tanglish", "Enga apply pannanum\n✅ Sahaya அதிகாரியால்"))
+        self.assertFalse(chat._wrong_script("Tamil", "விண்ணப்பிக்க"))
+
+    def test_rewrite_in_the_wrong_script_is_retried(self):
+        import asyncio
+        from types import SimpleNamespace
+        from unittest.mock import AsyncMock, MagicMock, patch
+        replies = [SimpleNamespace(text="Ungal card tholainjiruchu. Engu விண்ணப்பிக்க: police station."),
+                   SimpleNamespace(text="Ungal card tholainjiruchu. Enga apply pannanum: police station.")]
+        client = MagicMock()
+        client.aio.models.generate_content = AsyncMock(side_effect=replies)
+        with patch.object(chat, "_get_client", return_value=client):
+            out = asyncio.run(chat._match_style("en NIC tholainjiruchu", "Your card is lost. Where to apply: police station."))
+        self.assertEqual(out, "Ungal card tholainjiruchu. Enga apply pannanum: police station.")
+        self.assertEqual(client.aio.models.generate_content.await_count, 2)
+
+
 class FormRecordTests(unittest.TestCase):
     def test_resolve_accepts_close_ids_and_falls_back(self):
         from app.services import forms
@@ -100,6 +121,67 @@ class EvalCheckTests(unittest.TestCase):
         self.assertTrue(run_eval.script_ok("si", "ඔබේ හැඳුනුම්පත නැති වුණා නම් NIC"))
         self.assertFalse(run_eval.script_ok("si", "Your NIC was lost"))
         self.assertTrue(run_eval.script_ok("singlish", "mage NIC eka nathi una"))
+
+
+ANSWER = ("*Replace a lost NIC*\nFor a citizen whose card was lost.\n\n"
+          "📄 *Form*\n• Application form: https://drp.gov.lk/forms/3.6.1(a)Form.pdf\n\n"
+          "🗺️ https://maps.google.com/?q=Galle\n\n"
+          "Source: Department for Registration of Persons — https://drp.gov.lk/en/nic.php\n"
+          "✅ Approved by Sahaya officer")
+
+
+class LayoutTests(unittest.TestCase):
+    def test_long_links_become_short_named_links(self):
+        text = chat.linked(ANSWER)
+        self.assertIn("• [Application form](https://drp.gov.lk/forms/3.6.1%28a%29Form.pdf)", text)
+        self.assertIn("Source: [Department for Registration of Persons](https://drp.gov.lk/en/nic.php)", text)
+        self.assertIn("🗺️ https://maps.google.com/?q=Galle", text)  # a bare link stays as it is
+        self.assertIn("✅ Approved by Sahaya officer", text)
+
+    def test_translated_source_word_is_kept(self):
+        self.assertEqual(chat.linked("මූලාශ්‍රය: DRP — https://drp.gov.lk"), "මූලාශ්‍රය: [DRP](https://drp.gov.lk)")
+        self.assertEqual(chat.linked("📄 Form: https://a.lk/f.pdf"), "📄 [Form](https://a.lk/f.pdf)")
+
+    def test_text_without_links_is_unchanged(self):
+        text = "Is it lost or damaged?\n1. Lost\n2. Damaged: the card is torn"
+        self.assertEqual(chat.linked(text), text)
+
+    def test_whatsapp_format_tidies_spacing(self):
+        self.assertEqual(chat._whatsapp_format("**Steps**  \n\n\n\n* Go\n- Pay "), "*Steps*\n\n• Go\n• Pay")
+        self.assertEqual(chat._whatsapp_format("• Form: https://a.lk/f.pdf\nSource: DRP — https://drp.gov.lk\n✅ Ok"),
+                         "• Form: https://a.lk/f.pdf\n\nSource: DRP — https://drp.gov.lk\n✅ Ok")
+        self.assertEqual(chat._whatsapp_format("Hi\n\nSource: DRP — https://drp.gov.lk"),
+                         "Hi\n\nSource: DRP — https://drp.gov.lk")
+
+    def test_long_bullet_is_split_into_sentences(self):
+        where = ("• Through your certifying officer (school Principal, or Grama Niladhari with the Divisional "
+                 "Secretary's counter-signature). One Day Service: Head Office, Battaramulla (Terminal D, 9th floor, "
+                 "7.30 am to 12.30 pm) or the Galle office. Bring the original documents, e.g. your old card.")
+        self.assertEqual(chat._whatsapp_format(where).splitlines(), [
+            "• Through your certifying officer (school Principal, or Grama Niladhari with the Divisional "
+            "Secretary's counter-signature).",
+            "• One Day Service: Head Office, Battaramulla (Terminal D, 9th floor, 7.30 am to 12.30 pm) or the Galle "
+            "office.",
+            "• Bring the original documents, e.g. your old card."])
+        fees = "• Fee: Rs. 1,000 for a new card. Rs. 500 for a copy. " + "x" * 200  # Rs. is not a sentence end
+        self.assertEqual(chat._whatsapp_format(fees).splitlines()[:2], ["• Fee: Rs. 1,000 for a new card.",
+                                                                        "• Rs. 500 for a copy. " + "x" * 200])
+        short = "• Short one. Two sentences."
+        self.assertEqual(chat._whatsapp_format(short), short)
+        step = "3. Choose the company type and suffix. " + "Type the name and fix what the system shows. " * 5
+        lines = chat._whatsapp_format(step).splitlines()
+        self.assertEqual(lines[:2], ["3. Choose the company type and suffix.",
+                                     "    Type the name and fix what the system shows."])
+        self.assertEqual(len(lines), 6)
+
+    def test_telegram_gets_markdown_bold_and_links(self):
+        from app.channels.telegram import _telegram_format
+        text = _telegram_format("📝 *Steps*\n• Form: https://a.lk/f.pdf")
+        self.assertEqual(text, "📝 **Steps**\n• [Form](https://a.lk/f.pdf)")
+
+    def test_eval_layout_check(self):
+        self.assertTrue(run_eval.layout_ok(ANSWER))
+        self.assertFalse(run_eval.layout_ok("Bring your birth certificate. " * 20))
 
 
 if __name__ == "__main__":

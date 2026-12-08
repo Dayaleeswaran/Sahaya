@@ -50,8 +50,49 @@ def _whatsapp_format(text: str) -> str:
     """Turn Markdown into WhatsApp style: **bold** -> *bold*, headings -> bold lines, '* item' -> '• item'."""
     text = re.sub(r"\*\*(.+?)\*\*", r"*\1*", text)
     text = re.sub(r"^#{1,6}\s*(.+)$", r"*\1*", text, flags=re.MULTILINE)
-    text = re.sub(r"^\s*[*-]\s+", "• ", text, flags=re.MULTILINE)
-    return text
+    text = re.sub(r"^[ \t]*[*-][ \t]+", "• ", text, flags=re.MULTILINE)  # [ \t], not \s: keep the blank line above
+    text = re.sub(r"[ \t]+$", "", text, flags=re.MULTILINE)
+    text = re.sub(r"^(?:•|\d{1,2}\.) .{220,}$", _split_bullet, text, flags=re.MULTILINE)
+    # a blank line before "Source: <title> — <url>", so it doesn't run into the form list above it
+    text = re.sub(r"(?<=\S)\n(?=[^\n]*\S[ \t]+[—–][ \t]+https?://\S+[ \t]*$)", "\n\n", text, flags=re.MULTILINE)
+    return re.sub(r"\n{3,}", "\n\n", text).strip()
+
+
+# A sentence end inside a bullet: ". " + a capital or non-Latin letter, but not after "Rs.", "No.", "e.g." etc.
+_SENTENCE_END = re.compile(r"(?<!\bRs)(?<!\bNo)(?<!\bnos)(?<!\bDr)(?<!\bMr)(?<!\bMrs)(?<!\bSt)(?<!\be\.g)(?<!\bi\.e)"
+                           r"(?<!\betc)(?<!\bvs)(?<=[^\s.]\.)\s+(?=[^\W\da-z_])")
+
+
+def _split_bullet(m: re.Match) -> str:
+    """Record fields are often one long paragraph ("Through your officer… One Day Service: Head Office…"). A long bullet
+    is split at its sentence ends into one bullet per sentence, so it can be read on a phone; a long numbered step keeps
+    its number and goes on, indented, on the next lines. No word is changed."""
+    marker, body = m[0].split(" ", 1)
+    return f"{marker} " + ("\n• " if marker == "•" else "\n    ").join(_SENTENCE_END.split(body))
+
+
+_SOURCE_LINE = re.compile(r"^(?P<head>[^\n]*?\S)\s+[—–-]\s+(?P<url>https?://\S+)\s*$", re.MULTILINE)
+_NAMED_LINK = re.compile(r"^(?P<lead>[ \t]*(?:[•📄🔗][ \t]*)?)(?P<name>[^\n:]*[^\s:]):[ \t]+(?P<url>https?://\S+)\s*$",
+                         re.MULTILINE)
+
+
+def _link(label: str, url: str) -> str:
+    # ( ) ] would end the Markdown link early (e.g. ".../3.6.1(a)Incorporation.pdf"), so encode them.
+    url = url.rstrip(".,;").replace("(", "%28").replace(")", "%29").replace("]", "%5D")
+    return f"[{label.replace('[', '').replace(']', '').strip()}]({url})"
+
+
+def linked(text: str) -> str:
+    """For chats that show [label](url) links (Telegram, the website): turn the long raw URLs of an answer into short
+    labelled links. "Source: DRP — https://…" -> "Source: [DRP](https://…)", "• Application form: https://…" ->
+    "• [Application form](https://…)". Lines with a bare URL (e.g. a map link) are left as they are."""
+    def source(m: re.Match) -> str:
+        head = m["head"]
+        word, colon, title = head.partition(": ")
+        return f"{word}: {_link(title, m['url'])}" if colon and title.strip() else _link(head, m["url"])
+
+    text = _SOURCE_LINE.sub(source, text)
+    return _NAMED_LINK.sub(lambda m: m["lead"] + _link(m["name"], m["url"]), text)
 
 
 STYLE_PROMPT = """\
@@ -63,7 +104,8 @@ Target language: {target}
 Output the ASSISTANT REPLY below in the target language, with the same meaning. If it is already in the target
 language, output it unchanged. Translate every sentence, step, document name and note. Keep office names, place
 names, "NIC", every number (fees, phone numbers, dates, times), link markers like [[L1]], emoji, source names
-(e.g. "Google Maps") and the *bold* / numbered / • list formatting exactly. Do not add or remove any facts.
+(e.g. "Google Maps") and the layout exactly: the same lines and blank lines, emoji, *bold* headings, numbered and •
+lists (translate the heading words, keep their emoji and *bold*). Do not add or remove any facts.
 Output only the rewritten reply.
 
 ASSISTANT REPLY:
@@ -72,8 +114,9 @@ ASSISTANT REPLY:
 _TARGET_NOTES = {
     "English": "plain, simple English",
     "Singlish": "Sinhala words written in English letters, e.g. \"Oyage NIC eka nathi unama karanna one deval:\" "
-                "(in Singlish \"mama\" means \"I\")",
-    "Tanglish": "Tamil words written in English letters, e.g. \"Ungal NIC tholainjiruchu na, neenga seiya vendiyathu:\"",
+                "(in Singlish \"mama\" means \"I\"). Use only English letters for every word — no Sinhala script",
+    "Tanglish": "Tamil words written in English letters, e.g. \"Ungal NIC tholainjiruchu na, neenga seiya vendiyathu:\" "
+                "Use only English letters for every word — no Tamil script (write \"nirappunga\", not \"நிரப்புங்கள்\")",
     "Sinhala": "Sinhala script (සිංහල)",
     "Tamil": "Tamil script (தமிழ்)",
 }
@@ -183,6 +226,16 @@ def _faithful(original: str, rewritten: str | None) -> str | None:
     return restored
 
 
+def _wrong_script(target: str, text: str) -> bool:
+    """English, Singlish and Tanglish replies are written in English letters. Sinhala or Tamil script in them means the
+    rewrite slipped (seen in the evaluation: "Engu விண்ணப்பிக்க" in a Tanglish reply). The ✅ approval line is ignored:
+    _fix_approval_line sets it afterwards."""
+    if target not in ("English", "Singlish", "Tanglish"):
+        return False
+    body = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("✅"))
+    return bool(_SI.search(body) or _TA.search(body))
+
+
 async def _match_style(user_text: str, answer: str) -> str:
     masked, _ = _mask_links(answer)
     target = _target_style(user_text)
@@ -198,9 +251,9 @@ async def _match_style(user_text: str, answer: str) -> str:
             return answer
         restored = _faithful(answer, _tidy(response.text or ""))
         echoed = restored is not None and _same_words(restored, user_text) and not _same_words(answer, user_text)
-        if restored is not None and not echoed:
+        if restored is not None and not echoed and not _wrong_script(target, restored):
             return restored
-        logger.warning(f"Style pass attempt {attempt + 1} changed a link or a number (fee/phone/date); retrying")
+        logger.warning(f"Style pass attempt {attempt + 1} changed a link or a number, or used the wrong script; retrying")
     return answer  # never send a rewritten fee or link: the original reply is correct
 
 

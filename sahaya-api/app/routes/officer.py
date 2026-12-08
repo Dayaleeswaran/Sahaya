@@ -174,7 +174,7 @@ def _status_for(record: dict) -> str:
 
 def _check(record: dict):
     try:
-        kb.validate_record(record)
+        kb.validate_record(record, {r["id"] for r in kb.load_records()} | {record["id"]})
     except ValueError as error:
         raise HTTPException(422, str(error).replace(f"Record {record['id']!r}", "This record")) from None
 

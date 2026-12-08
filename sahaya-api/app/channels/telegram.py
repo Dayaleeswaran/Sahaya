@@ -40,7 +40,8 @@ CALLBACK_PRIVACY_HELP = (
 
 
 def _telegram_format(text: str) -> str:
-    return re.sub(r"(?<!\*)\*([^*\n]+)\*(?!\*)", r"**\1**", text)  # WhatsApp *bold* -> Telegram **bold**
+    """WhatsApp-style answer -> Telegram Markdown: *bold* -> **bold**, long form/source URLs -> short [name](url) links."""
+    return re.sub(r"(?<!\*)\*([^*\n]+)\*(?!\*)", r"**\1**", chat.linked(text))
 
 
 class Telegram:

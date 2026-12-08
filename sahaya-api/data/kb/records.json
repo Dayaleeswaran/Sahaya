@@ -51,7 +51,7 @@
   {
     "id": "nic_lost",
     "service": "Replace a lost National Identity Card (NIC)",
-    "applies_when": "The NIC is lost, missing or stolen. (For a damaged, worn or unreadable card, see nic_damaged.)",
+    "applies_when": "The NIC is lost, missing or stolen. (A damaged, worn or unreadable card is a different service.)",
     "keywords": [
       "nic",
       "identity card",
@@ -99,7 +99,7 @@
   {
     "id": "nic_damaged",
     "service": "Replace a damaged, worn or unreadable National Identity Card (NIC)",
-    "applies_when": "The NIC is damaged, torn, wet, faded, worn out, or the details are deleted or unreadable. No police report is needed. (For a lost card, see nic_lost.)",
+    "applies_when": "The NIC is damaged, torn, wet, faded, worn out, or the details are deleted or unreadable. No police report is needed. (A lost card is a different service.)",
     "keywords": [
       "nic",
       "identity card",
@@ -301,7 +301,7 @@
   {
     "id": "passport_new",
     "service": "Get or renew a Sri Lankan passport (adult, applying in Sri Lanka)",
-    "applies_when": "A Sri Lankan citizen aged 16 or over, living in Sri Lanka, wants a first passport or a new one (renewal). Not for a lost passport (see passport_lost) or a child under 16 (see passport_child).",
+    "applies_when": "A Sri Lankan citizen aged 16 or over, living in Sri Lanka, wants a first passport or a new one (renewal). A lost passport or a child under 16 is a different service.",
     "keywords": [
       "passport",
       "travel document",
@@ -402,7 +402,7 @@
   {
     "id": "passport_lost",
     "service": "Report a lost or stolen passport and get a new one",
-    "applies_when": "Your Sri Lankan passport is lost or stolen (in Sri Lanka). (For a normal renewal, see passport_new.)",
+    "applies_when": "Your Sri Lankan passport is lost or stolen (in Sri Lanka). A normal renewal is a different service.",
     "keywords": [
       "passport",
       "lost passport",
@@ -686,7 +686,7 @@
   {
     "id": "company_registration",
     "service": "Register a company (for example a private limited company) online with e-ROC",
-    "applies_when": "You want to incorporate a company, such as a (Pvt) Ltd company, with the Registrar of Companies. Not for a one-person shop or business name (see business_registration).",
+    "applies_when": "You want to incorporate a company, such as a (Pvt) Ltd company, with the Registrar of Companies. A one-person shop or business name is a different service.",
     "keywords": [
       "company",
       "private limited",
@@ -730,7 +730,7 @@
   {
     "id": "business_registration",
     "service": "Register a business name (sole proprietorship)",
-    "applies_when": "You want to register a business name for a shop or business you run on your own (not a company — see company_registration).",
+    "applies_when": "You want to register a business name for a shop or business you run on your own (a sole proprietorship, not a company).",
     "keywords": [
       "business",
       "business name",

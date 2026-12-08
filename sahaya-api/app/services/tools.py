@@ -26,7 +26,9 @@ async def search_gov_kb(query: str, lang: str = "en") -> dict:
     question. Always call this before stating any requirement, document, fee or time. Shared by voice and chat.
 
     Args:
-        query: The citizen's need in short English, e.g. "lost NIC replacement" or "damaged NIC".
+        query: The citizen's need in short English, e.g. "lost NIC replacement" or "damaged NIC". Use only the
+            situation they actually said: never add one (lost, damaged, new, renewal, child) they didn't. If they
+            only say there is a problem, keep it general ("NIC problem"); the result then offers options to ask about.
         lang: Language the citizen is using: "si" (Sinhala), "ta" (Tamil) or "en" (English).
     """
     return await kb.search(query, lang)
@@ -51,7 +53,11 @@ search_gov_kb_schema = FunctionSchema(
     properties={
         "query": {
             "type": "string",
-            "description": "The caller's need in short English, e.g. 'lost NIC replacement'.",
+            "description": (
+                "The caller's need in short English, e.g. 'lost NIC replacement'. Use only the situation the caller "
+                "actually said: never add one (lost, damaged, new, renewal, child) they didn't. If they only say "
+                "there is a problem, keep it general ('NIC problem'); the result then offers options to ask about."
+            ),
         },
         "lang": {
             "type": "string",
