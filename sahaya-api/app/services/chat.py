@@ -4,6 +4,7 @@ Local test:  python -m app.services.chat "mage NIC eka nathi una, mokada karanna
 """
 
 import asyncio
+import functools
 import logging
 import os
 import re
@@ -281,9 +282,48 @@ async def transcribe(audio: bytes, mime_type: str = "audio/ogg") -> str | None:
         return None
 
 
-async def reply(user_id: str, text: str, extra_tools: list | None = None) -> str:
+# Web chat only: the page shows the full record and office card in a side panel, so the reply itself stays short.
+WEB_PANEL_NOTE = """
+
+Web page side panel:
+- This user is on the Sahaya website. Next to the chat, a panel shows the full record you found: documents (as a
+  checklist), steps, fees, time, where to apply, official form links and the source with its approval label; and the
+  office card (address, phone, hours, map).
+- So keep the reply SHORT: 2-4 sentences in the user's language with the most important point (e.g. the first step
+  and how many documents), then say the full checklist is in the panel on the right. Don't list every document, step
+  or link again. Still end with the source line and the approval line, as usual.
+- If you ask a clarifying question (options), just ask it; the panel shows the choices as buttons."""
+
+
+def _recording_tools(details: dict) -> list:
+    """search_gov_kb / find_office wrappers that also keep what they found, for the web chat's side panel.
+    functools.wraps keeps the name, signature and docstring the model sees."""
+
+    @functools.wraps(search_gov_kb)
+    async def search_gov_kb_recorded(query: str, lang: str = "en") -> dict:
+        result = await search_gov_kb(query, lang)
+        if result.get("found") and result.get("options"):
+            details["options"] = result["options"]
+        elif result.get("found") and result.get("record_id"):
+            details["service"] = result
+            details.pop("options", None)
+        return result
+
+    @functools.wraps(find_office)
+    async def find_office_recorded(place: str, lang: str = "en") -> dict:
+        result = await find_office(place, lang)
+        if result.get("found"):
+            details["office"] = result
+        return result
+
+    return [search_gov_kb_recorded, find_office_recorded]
+
+
+async def reply(user_id: str, text: str, extra_tools: list | None = None, details: dict | None = None) -> str:
     """Answer one text message, keeping a short per-user history.
-    extra_tools: channel-specific Python functions the model may call (e.g. Telegram's call_me_back)."""
+    extra_tools: channel-specific Python functions the model may call (e.g. Telegram's call_me_back).
+    details: optional dict; when given, the service record / office / options found for this answer are put in it
+    (the web chat shows them in its side panel). Only the public record fields are included."""
     history = _history[user_id]
     if is_greeting(text):  # "hi" -> always start in English; the user's next message decides the language
         history.append(types.Content(role="user", parts=[types.Part(text=text)]))
@@ -301,9 +341,10 @@ async def reply(user_id: str, text: str, extra_tools: list | None = None) -> str
             model=model,
             contents=contents,
             config=types.GenerateContentConfig(
-                system_instruction=CHAT_INSTRUCTION,
+                system_instruction=CHAT_INSTRUCTION + (WEB_PANEL_NOTE if details is not None else ""),
                 # google-genai calls these Python functions automatically
-                tools=[search_gov_kb, find_office, *(extra_tools or [])],
+                tools=[*(_recording_tools(details) if details is not None else [search_gov_kb, find_office]),
+                       *(extra_tools or [])],
             ),
         )
         answer = (response.text or "").strip()
