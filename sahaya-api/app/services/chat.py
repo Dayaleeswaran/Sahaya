@@ -50,8 +50,25 @@ def _whatsapp_format(text: str) -> str:
     """Turn Markdown into WhatsApp style: **bold** -> *bold*, headings -> bold lines, '* item' -> '• item'."""
     text = re.sub(r"\*\*(.+?)\*\*", r"*\1*", text)
     text = re.sub(r"^#{1,6}\s*(.+)$", r"*\1*", text, flags=re.MULTILINE)
-    text = re.sub(r"^\s*[*-]\s+", "• ", text, flags=re.MULTILINE)
-    return text
+    text = re.sub(r"^[ \t]*[*-][ \t]+", "• ", text, flags=re.MULTILINE)  # [ \t], not \s: keep the blank line above
+    text = re.sub(r"[ \t]+$", "", text, flags=re.MULTILINE)
+    text = re.sub(r"^(?:•|\d{1,2}\.) .{220,}$", _split_bullet, text, flags=re.MULTILINE)
+    # a blank line before "Source: <title> — <url>", so it doesn't run into the form list above it
+    text = re.sub(r"(?<=\S)\n(?=[^\n]*\S[ \t]+[—–][ \t]+https?://\S+[ \t]*$)", "\n\n", text, flags=re.MULTILINE)
+    return re.sub(r"\n{3,}", "\n\n", text).strip()
+
+
+# A sentence end inside a bullet: ". " + a capital or non-Latin letter, but not after "Rs.", "No.", "e.g." etc.
+_SENTENCE_END = re.compile(r"(?<!\bRs)(?<!\bNo)(?<!\bnos)(?<!\bDr)(?<!\bMr)(?<!\bMrs)(?<!\bSt)(?<!\be\.g)(?<!\bi\.e)"
+                           r"(?<!\betc)(?<!\bvs)(?<=[^\s.]\.)\s+(?=[^\W\da-z_])")
+
+
+def _split_bullet(m: re.Match) -> str:
+    """Record fields are often one long paragraph ("Through your officer… One Day Service: Head Office…"). A long bullet
+    is split at its sentence ends into one bullet per sentence, so it can be read on a phone; a long numbered step keeps
+    its number and goes on, indented, on the next lines. No word is changed."""
+    marker, body = m[0].split(" ", 1)
+    return f"{marker} " + ("\n• " if marker == "•" else "\n    ").join(_SENTENCE_END.split(body))
 
 
 STYLE_PROMPT = """\

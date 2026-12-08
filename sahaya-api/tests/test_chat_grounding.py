@@ -123,5 +123,36 @@ class EvalCheckTests(unittest.TestCase):
         self.assertTrue(run_eval.script_ok("singlish", "mage NIC eka nathi una"))
 
 
+class LayoutTests(unittest.TestCase):
+    def test_whatsapp_format_tidies_spacing(self):
+        self.assertEqual(chat._whatsapp_format("**Steps**  \n\n\n\n* Go\n- Pay "), "*Steps*\n\n• Go\n• Pay")
+        self.assertEqual(chat._whatsapp_format("• Form: https://a.lk/f.pdf\nSource: DRP — https://drp.gov.lk\n✅ Ok"),
+                         "• Form: https://a.lk/f.pdf\n\nSource: DRP — https://drp.gov.lk\n✅ Ok")
+        self.assertEqual(chat._whatsapp_format("Hi\n\nSource: DRP — https://drp.gov.lk"),
+                         "Hi\n\nSource: DRP — https://drp.gov.lk")
+
+    def test_long_bullet_is_split_into_sentences(self):
+        where = ("• Through your certifying officer (school Principal, or Grama Niladhari with the Divisional "
+                 "Secretary's counter-signature). One Day Service: Head Office, Battaramulla (Terminal D, 9th floor, "
+                 "7.30 am to 12.30 pm) or the Galle office. Bring the original documents, e.g. your old card.")
+        self.assertEqual(chat._whatsapp_format(where).splitlines(), [
+            "• Through your certifying officer (school Principal, or Grama Niladhari with the Divisional "
+            "Secretary's counter-signature).",
+            "• One Day Service: Head Office, Battaramulla (Terminal D, 9th floor, 7.30 am to 12.30 pm) or the Galle "
+            "office.",
+            "• Bring the original documents, e.g. your old card."])
+        fees = "• Fee: Rs. 1,000 for a new card. Rs. 500 for a copy. " + "x" * 200  # Rs. is not a sentence end
+        self.assertEqual(chat._whatsapp_format(fees).splitlines()[:2], ["• Fee: Rs. 1,000 for a new card.",
+                                                                        "• Rs. 500 for a copy. " + "x" * 200])
+        short = "• Short one. Two sentences."
+        self.assertEqual(chat._whatsapp_format(short), short)
+        step = "3. Choose the company type and suffix. " + "Type the name and fix what the system shows. " * 5
+        lines = chat._whatsapp_format(step).splitlines()
+        self.assertEqual(lines[:2], ["3. Choose the company type and suffix.",
+                                     "    Type the name and fix what the system shows."])
+        self.assertEqual(len(lines), 6)
+
+
+
 if __name__ == "__main__":
     unittest.main()
