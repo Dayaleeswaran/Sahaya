@@ -319,6 +319,21 @@ def _recording_tools(details: dict) -> list:
     return [search_gov_kb_recorded, find_office_recorded]
 
 
+_GOV_LINK = re.compile(r"https?://\S*\.gov\.lk", re.IGNORECASE)
+
+
+def _ungrounded(found: dict, answer: str) -> bool:
+    """The search said "two services could match" and no record was found afterwards, yet the answer cites an official
+    source or the officer-approval line: it answered from general knowledge instead of asking which one applies.
+    (Seen in the evaluation: a made-up rmv.gov.lk source with "Approved by Sahaya officer".)"""
+    return bool(found.get("options")) and not found.get("service") and bool(_GOV_LINK.search(answer) or "✅" in answer)
+
+
+def _which_one(options: list[dict]) -> str:
+    choices = "\n".join(f"{i}. {o['service']}" for i, o in enumerate(options, 1))
+    return f"Which of these is your situation?\n{choices}\nReply with the number or tell me in your own words."
+
+
 async def reply(user_id: str, text: str, extra_tools: list | None = None, details: dict | None = None) -> str:
     """Answer one text message, keeping a short per-user history.
     extra_tools: channel-specific Python functions the model may call (e.g. Telegram's call_me_back).
@@ -334,6 +349,7 @@ async def reply(user_id: str, text: str, extra_tools: list | None = None, detail
     hint = f"\n\n[Reply language: {target} — {_TARGET_NOTES[target]}]"
     contents = list(history) + [types.Content(role="user", parts=[types.Part(text=text + hint)])]
     model = os.getenv("CHAT_MODEL", "gemini-3.5-flash-lite")
+    found = details if details is not None else {}  # what the tools found for this answer (also used for the guard)
 
     try:
         response = await _get_client().aio.models.generate_content(
@@ -343,11 +359,13 @@ async def reply(user_id: str, text: str, extra_tools: list | None = None, detail
             config=types.GenerateContentConfig(
                 system_instruction=CHAT_INSTRUCTION + (WEB_PANEL_NOTE if details is not None else ""),
                 # google-genai calls these Python functions automatically
-                tools=[*(_recording_tools(details) if details is not None else [search_gov_kb, find_office]),
-                       *(extra_tools or [])],
+                tools=[*_recording_tools(found), *(extra_tools or [])],
             ),
         )
         answer = (response.text or "").strip()
+        if _ungrounded(found, answer):
+            logger.warning("Chat answer cited a source without a record; asking which service applies instead")
+            answer = _which_one(found["options"])
         if answer and _needs_style_pass(text, answer):
             answer = await _match_style(text, answer)  # the fast model tends to paste English records as-is
         answer = _whatsapp_format(answer) or FALLBACK_REPLY
