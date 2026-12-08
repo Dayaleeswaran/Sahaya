@@ -46,17 +46,27 @@ def load_records() -> list[dict]:
     if _records is None:
         records = json.loads(RECORDS_FILE.read_text(encoding="utf-8"))
         for r in records:
-            missing = [f for f in REQUIRED if f not in r]
-            if missing:
-                raise ValueError(f"Record {r.get('id')!r} is missing {missing}")
-            if r["status"] in ("draft", "approved") and not r.get("source_url"):
-                raise ValueError(f"Record {r['id']!r} has no source_url")
-            for f in r.get("forms") or []:
-                if not f.get("name") or not is_official_url(f.get("url", "")):
-                    raise ValueError(f"Record {r['id']!r}: form {f.get('name')!r} needs a name and an official "
-                                     f"https://….gov.lk link, got {f.get('url')!r}")
+            validate_record(r)
         _records = records
     return _records
+
+
+STATUSES = ("draft", "approved", "needs_source")
+
+
+def validate_record(r: dict):
+    """The rules every record must meet (used when loading the file and when an officer saves a record)."""
+    missing = [f for f in REQUIRED if f not in r]
+    if missing:
+        raise ValueError(f"Record {r.get('id')!r} is missing {missing}")
+    if r["status"] not in STATUSES:
+        raise ValueError(f"Record {r['id']!r} has an unknown status {r['status']!r}")
+    if r["status"] in ("draft", "approved") and not r.get("source_url"):
+        raise ValueError(f"Record {r['id']!r} has no source_url")
+    for f in r.get("forms") or []:
+        if not f.get("name") or not is_official_url(f.get("url", "")):
+            raise ValueError(f"Record {r['id']!r}: form {f.get('name')!r} needs a name and an official "
+                             f"https://….gov.lk link, got {f.get('url')!r}")
 
 
 def is_official_url(url: str) -> bool:
