@@ -13,6 +13,18 @@ const MAX_DECODES = 5
 
 const src = (i) => `/frames/f${String(i).padStart(3, '0')}.webp`
 
+// Intro loader: the gate opens once its frames are downloaded. On a slow network we don't make people wait —
+// after INTRO_TIMEOUT (or sooner, when the measured speed says it can't finish in time) they go straight to the site.
+const INTRO_TIMEOUT = Number(import.meta.env.VITE_INTRO_TIMEOUT_MS) || 8000
+const EARLY_CHECK = 2500          // ms: first speed check
+const START_SHARE = 0.4           // the gate may open once this share is in and the rest will arrive within …
+const START_LEAD = 2.5            // … this many seconds (frames keep downloading while the viewer scrolls)
+
+function slowConnection() {
+  const c = navigator.connection
+  return Boolean(c && (c.saveData || /(^|-)2g$/.test(c.effectiveType || '')))
+}
+
 /** Critically damped spring with a speed limit (no overshoot). Returns [value, velocity]. */
 function smoothDamp(current, target, velocity, smoothTime, maxSpeed, dt) {
   const omega = 2 / smoothTime
@@ -38,6 +50,9 @@ export default function GateIntro({ homeRef, onEnter }) {
   const barRef = useRef(null)
   const btnRef = useRef(null)
   const rootRef = useRef(null)
+  const loaderRef = useRef(null)
+  const pctRef = useRef(null)
+  const skipRef = useRef(null)
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -45,13 +60,76 @@ export default function GateIntro({ homeRef, onEnter }) {
     let alive = true
     let target = 0, current = 0, velocity = 0, carry = 0      // all in frames
     let drawn = -1, raf = 0, last = 0, finished = false
+    let loaded = 0, gateOpen = false, skipped = false, completing = false, completeRaf = 0
+    const downloads = new AbortController()
+    const started = performance.now()
+    let timeoutTimer = 0, earlyTimer = 0
 
     // ── frames: download every file (small, compressed); keep only a short window decoded ──
     const blobs = new Array(N)
     const bitmaps = new Map()                 // index -> ImageBitmap
     const decoding = new Set()
     async function fetchFrame(i) {
-      try { const r = await fetch(src(i)); if (r.ok) blobs[i] = await r.blob() } catch { /* skipped */ }
+      try {
+        const r = await fetch(src(i), { signal: downloads.signal })
+        if (r.ok) { blobs[i] = await r.blob(); loaded++; showProgress(); maybeOpenGate() }
+      } catch { /* skipped or aborted */ }
+    }
+
+    // ── loader: progress, then open the gate — or skip straight to the site when the network is too slow ──
+    function setLoader(p) {
+      loaderRef.current?.style.setProperty('--p', p.toFixed(3))
+      if (pctRef.current) pctRef.current.textContent = `${Math.round(p * 100)}%`
+    }
+    function showProgress() { if (!completing) setLoader(loaded / N) }
+    // The loader always finishes at 100%: from wherever it is, sweep up quickly, then hand over.
+    function completeLoader(then) {
+      completing = true
+      const from = loaded / N
+      const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
+      const duration = reduce ? 0 : 450 + 350 * (1 - from)      // ms: a longer way to go takes a little longer
+      loaderRef.current?.classList.add('completing')
+      const t0 = performance.now()
+      const step = (now) => {
+        const t = duration ? Math.min(1, (now - t0) / duration) : 1
+        setLoader(from + (1 - from) * (1 - (1 - t) ** 3))     // ease-out
+        if (t < 1) { completeRaf = requestAnimationFrame(step); return }
+        completeRaf = 0
+        setTimeout(() => { if (alive) then() }, reduce ? 150 : 280)   // let "100%" be seen
+      }
+      completeRaf = requestAnimationFrame(step)
+    }
+    function rate() { return loaded / Math.max(0.1, (performance.now() - started) / 1000) }   // frames per second
+    function maybeOpenGate() {
+      if (gateOpen || completing || skipped || !bitmaps.has(0)) return
+      const remaining = (N - loaded) / Math.max(rate(), 0.01)
+      if (loaded >= N || (loaded >= N * START_SHARE && remaining < START_LEAD)) openGate()
+    }
+    function openGate() {
+      clearTimeout(timeoutTimer); clearTimeout(earlyTimer)
+      completeLoader(() => {
+        gateOpen = true                                   // scrolling works from here
+        loaderRef.current?.classList.add('out')
+        rootRef.current?.classList.add('open')
+        draw(true)
+      })
+    }
+    function skipToSite() {
+      if (gateOpen || completing || skipped || finished) return
+      skipped = true
+      clearTimeout(timeoutTimer); clearTimeout(earlyTimer)
+      downloads.abort()
+      completeLoader(finish)
+    }
+    if (slowConnection()) {
+      queueMicrotask(skipToSite)                          // data saver / 2G: don't download 20 MB of frames at all
+    } else {
+      timeoutTimer = setTimeout(skipToSite, INTRO_TIMEOUT)
+      earlyTimer = setTimeout(() => {                     // too slow to make it in time? don't wait for the timeout
+        const r = Math.max(rate(), 0.01)
+        const opensAt = Math.max(N * START_SHARE / r, N / r - START_LEAD)   // seconds from the start, at this speed
+        if (!gateOpen && opensAt > INTRO_TIMEOUT / 1000) skipToSite()
+      }, EARLY_CHECK)
     }
     async function decode(i) {
       decoding.add(i)
@@ -75,11 +153,13 @@ export default function GateIntro({ homeRef, onEnter }) {
       }
     }
     ;(async () => {
+      if (skipped) return
       await fetchFrame(0)
       if (!alive || !blobs[0]) return
       bitmaps.set(0, await createImageBitmap(blobs[0]))
       rootRef.current?.classList.add('ready')
       draw(true)
+      maybeOpenGate()
       let next = 1
       const worker = async () => {
         while (alive && next < N) { const i = next++; await fetchFrame(i); if (i <= current + AHEAD) pump() }
@@ -156,7 +236,7 @@ export default function GateIntro({ homeRef, onEnter }) {
     }
     function kick() { if (!raf && !finished) { last = performance.now(); raf = requestAnimationFrame(tick) } }
     function advance(frames) {
-      if (finished || !(frames > 0)) return                 // one way only: up/back is ignored
+      if (finished || !gateOpen || !(frames > 0)) return    // one way only: up/back is ignored
       carry += frames
       const whole = Math.floor(carry)                       // targets are always whole frames
       if (!whole) return
@@ -187,6 +267,7 @@ export default function GateIntro({ homeRef, onEnter }) {
       if (['ArrowDown', 'PageDown', ' ', 'Spacebar'].includes(e.key)) { e.preventDefault(); advance(KEY_FRAMES) }
     }
     const onBtn = () => advance(KEY_FRAMES)
+    const onSkip = () => skipToSite()
 
     function finish() {
       finished = true
@@ -205,6 +286,7 @@ export default function GateIntro({ homeRef, onEnter }) {
       removeEventListener('keydown', onKey)
       removeEventListener('resize', fit)
       btnRef.current?.removeEventListener('click', onBtn)
+      skipRef.current?.removeEventListener('click', onSkip)
     }
 
     addEventListener('wheel', onWheel, { passive: false })
@@ -214,11 +296,15 @@ export default function GateIntro({ homeRef, onEnter }) {
     addEventListener('keydown', onKey)
     addEventListener('resize', fit)
     btnRef.current.addEventListener('click', onBtn)
+    skipRef.current.addEventListener('click', onSkip)
     fit()
     render()
 
     return () => {
       alive = false
+      downloads.abort()
+      clearTimeout(timeoutTimer); clearTimeout(earlyTimer)
+      cancelAnimationFrame(completeRaf)
       cancelAnimationFrame(raf)
       cleanup()
       for (const b of bitmaps.values()) b.close()
@@ -234,6 +320,24 @@ export default function GateIntro({ homeRef, onEnter }) {
         <span>Scroll to enter<small>use your mouse wheel or swipe up</small></span>
       </button>
       <div className="bar" ref={barRef} />
+
+      <div className="loader" ref={loaderRef} role="status" aria-live="polite" aria-label="Loading the Sahaya entrance">
+        <div className="loader-mark" aria-hidden="true">
+          <svg viewBox="0 0 120 150">
+            <path className="arch-track" d="M16 144V64a44 44 0 0 1 88 0v80" />
+            <path className="arch-fill" pathLength="1" d="M16 144V64a44 44 0 0 1 88 0v80" />
+            <path className="arch-step" d="M6 146h108" />
+          </svg>
+          <img src="/img/sahaya-logo.webp" alt="" />
+        </div>
+        <p className="loader-pct" ref={pctRef}>0%</p>
+        <p className="loader-caption">
+          <span lang="en">Opening the gate…</span>
+          <span lang="si">දොරටුව විවෘත වෙමින්…</span>
+          <span lang="ta">வாயில் திறக்கிறது…</span>
+        </p>
+        <button type="button" className="loader-skip" ref={skipRef}>Skip intro →</button>
+      </div>
     </div>
   )
 }
