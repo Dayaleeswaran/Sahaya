@@ -72,8 +72,9 @@ ASSISTANT REPLY:
 _TARGET_NOTES = {
     "English": "plain, simple English",
     "Singlish": "Sinhala words written in English letters, e.g. \"Oyage NIC eka nathi unama karanna one deval:\" "
-                "(in Singlish \"mama\" means \"I\")",
-    "Tanglish": "Tamil words written in English letters, e.g. \"Ungal NIC tholainjiruchu na, neenga seiya vendiyathu:\"",
+                "(in Singlish \"mama\" means \"I\"). Use only English letters for every word — no Sinhala script",
+    "Tanglish": "Tamil words written in English letters, e.g. \"Ungal NIC tholainjiruchu na, neenga seiya vendiyathu:\" "
+                "Use only English letters for every word — no Tamil script (write \"nirappunga\", not \"நிரப்புங்கள்\")",
     "Sinhala": "Sinhala script (සිංහල)",
     "Tamil": "Tamil script (தமிழ்)",
 }
@@ -183,6 +184,16 @@ def _faithful(original: str, rewritten: str | None) -> str | None:
     return restored
 
 
+def _wrong_script(target: str, text: str) -> bool:
+    """English, Singlish and Tanglish replies are written in English letters. Sinhala or Tamil script in them means the
+    rewrite slipped (seen in the evaluation: "Engu விண்ணப்பிக்க" in a Tanglish reply). The ✅ approval line is ignored:
+    _fix_approval_line sets it afterwards."""
+    if target not in ("English", "Singlish", "Tanglish"):
+        return False
+    body = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("✅"))
+    return bool(_SI.search(body) or _TA.search(body))
+
+
 async def _match_style(user_text: str, answer: str) -> str:
     masked, _ = _mask_links(answer)
     target = _target_style(user_text)
@@ -198,9 +209,9 @@ async def _match_style(user_text: str, answer: str) -> str:
             return answer
         restored = _faithful(answer, _tidy(response.text or ""))
         echoed = restored is not None and _same_words(restored, user_text) and not _same_words(answer, user_text)
-        if restored is not None and not echoed:
+        if restored is not None and not echoed and not _wrong_script(target, restored):
             return restored
-        logger.warning(f"Style pass attempt {attempt + 1} changed a link or a number (fee/phone/date); retrying")
+        logger.warning(f"Style pass attempt {attempt + 1} changed a link or a number, or used the wrong script; retrying")
     return answer  # never send a rewritten fee or link: the original reply is correct
 
 

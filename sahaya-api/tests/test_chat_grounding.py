@@ -39,6 +39,27 @@ class ApprovalLineTests(unittest.TestCase):
                          "Hi\n✅ x")
 
 
+class ScriptTests(unittest.TestCase):
+    def test_wrong_script(self):
+        self.assertTrue(chat._wrong_script("Tanglish", "Engu விண்ணப்பிக்க (Where to apply):"))
+        self.assertTrue(chat._wrong_script("Singlish", "Oyage හැඳුනුම්පත nathi unama"))
+        self.assertFalse(chat._wrong_script("Tanglish", "Enga apply pannanum\n✅ Sahaya அதிகாரியால்"))
+        self.assertFalse(chat._wrong_script("Tamil", "விண்ணப்பிக்க"))
+
+    def test_rewrite_in_the_wrong_script_is_retried(self):
+        import asyncio
+        from types import SimpleNamespace
+        from unittest.mock import AsyncMock, MagicMock, patch
+        replies = [SimpleNamespace(text="Ungal card tholainjiruchu. Engu விண்ணப்பிக்க: police station."),
+                   SimpleNamespace(text="Ungal card tholainjiruchu. Enga apply pannanum: police station.")]
+        client = MagicMock()
+        client.aio.models.generate_content = AsyncMock(side_effect=replies)
+        with patch.object(chat, "_get_client", return_value=client):
+            out = asyncio.run(chat._match_style("en NIC tholainjiruchu", "Your card is lost. Where to apply: police station."))
+        self.assertEqual(out, "Ungal card tholainjiruchu. Enga apply pannanum: police station.")
+        self.assertEqual(client.aio.models.generate_content.await_count, 2)
+
+
 class FormRecordTests(unittest.TestCase):
     def test_resolve_accepts_close_ids_and_falls_back(self):
         from app.services import forms
