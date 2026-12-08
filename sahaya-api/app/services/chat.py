@@ -129,11 +129,15 @@ _SINGLISH = set("""eka ekak ekata ekka mage mata mama oya oyage oyata oyala api 
 koheda kohenda kiyada kiyanna karanna karanne karapu karala nathi naththe naha una wuna unama giya wela wenna
 puluwanda puluwan puluwand denna dennako ganna gannako yanna evanna ewanna ewanawada thiyenawa tiyenawa thiyanawa
 thiyenne tiyenne gana ganna oneda onida ona oni ane aney hari harida neda nedda ithin dan ada heta wage nisa
-walata wala ge gihin aran kiyala balanna danna dannawa""".split())
+walata wala ge gihin aran kiyala balanna danna dannawa widiyata wisthara wistara thawa thawath tawa kiyannako
+ahanna yawanna yawannako mokak monawa kawda koheda lassanata hodata poddak tikak godak""".split())
 _TANGLISH = set("""en enna ennai enakku ungal unga ungalukku ungaloda naan nan naanga pannanum pannunga panna panren
 pannalam kaanom kaanala venum vendum irukku iruku illa illai epdi eppadi enga engae yenna sollunga anuppunga
 tholainjiruchu tholanjiruchu tholanjirichu tholainthathu seiyanum seiyya aachu achu poganum vanakkam nandri sari
-ippo inga anga aana athu ithu edhu yaaru""".split())
+ippo inga anga aana athu ithu edhu yaaru sollu solunga sonna kelu theriyum theriyala melathiga melathika mela
+vibarangal vibarangala vibaram vivaram vivarangal anuppu anupu anupunga anuppi kudu kudunga kodunga thaanga venuma
+eppo ethuku ennoda neenga nenga ungaluku la kitta kooda mattum podhum pothum pannu paaru paarunga seri romba konjam
+innum adhu idhu ethu entha antha intha pathi patri thaan dhaan""".split())
 
 
 # A message that is only a greeting (any language) gets this English welcome; after that Sahaya follows the user's
