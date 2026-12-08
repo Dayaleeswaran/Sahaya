@@ -62,6 +62,23 @@ Invoke-RestMethod -Method Post -Uri http://127.0.0.1:7861/api/chat -ContentType 
 
 Reuse the same `session_id` for follow-up messages. The [web README](../sahaya-web/README.md) covers chat, voice calls, and document uploads in the browser.
 
+The reply includes `details` when Sahaya used a service record, an office, or asked which of two services applies. The web chat shows it in its checklist panel. The field is left out otherwise.
+
+## Officer console
+
+Officers review, edit, and approve the service records Sahaya answers from, at [`/officer`](http://127.0.0.1:7861/officer) on the web API.
+
+1. Set `OFFICER_PASSWORD` in `.env` and restart the web API. Without it, the console and its API stay switched off. Share the password only with officers.
+2. Optionally set `OFFICER_SECRET` to keep officers signed in across restarts. `OFFICER_SESSION_HOURS` defaults to 8. Five wrong passwords block sign-in for five minutes.
+
+The console follows these rules:
+
+- **Approval** — Editing an approved record sends it back to draft until an officer approves it again. Approval needs an official `source_url`. Citizens see only "Approved by Sahaya officer", never a name.
+- **Checks** — Form links must be official `https://….gov.lk` addresses. Citizen-facing text cannot contain internal record IDs such as `nic_lost`; name the other service in words.
+- **From a notice** — A photo or pasted text of an official notice becomes a draft record. Nothing is saved until the officer reviews it, adds the official source link, and presses Save.
+- **Test search** — Ask a question the way a citizen would, to confirm it finds the record.
+- **Audit** — Every save, approval, and unapproval is appended to `data/kb/audit.jsonl`, which is not committed.
+
 ## Use the messaging and phone services
 
 ### Telegram
@@ -85,6 +102,17 @@ For an outbound test call, also set `TWILIO_NUMBER` and `TWILIO_TEST_TO_NUMBER`.
 ## Run tests
 
 From `sahaya-api`, run `python -m unittest discover -s tests`. The provider tests use synthetic requests and mock outbound calls.
+
+## Evaluation
+
+The [evaluation set](eval/README.md) has 40 questions in English, Sinhala, Tamil, Singlish, and Tanglish. It checks search, reply language, fees, source and approval lines, and made-up sources. It also writes a ratings sheet for native-speaker reviewers.
+
+```powershell
+python -m eval.run_eval            # search and language detection only
+python -m eval.run_eval --answers  # real chat answers; uses the Gemini API
+```
+
+Results go to `eval/results/`, which is not committed.
 
 ## Document tools
 
