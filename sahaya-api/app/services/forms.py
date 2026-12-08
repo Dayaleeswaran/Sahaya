@@ -38,6 +38,20 @@ def forms_of(record_id: str) -> tuple[dict | None, list[dict]]:
     return record, list(record.get("forms") or [])
 
 
+NOT_FOUND_REASON = ("No service has been found yet in this conversation, so Sahaya doesn't know which form to send. "
+                    "Ask the user which service the form is for (e.g. a lost NIC), call search_gov_kb, then call "
+                    "send_form again. Sending forms to this chat IS possible — don't say you can't or have no access.")
+
+
+def resolve(record_id: str, fallback: str = "") -> str:
+    """Which record to send forms for: the given record_id if it names a usable record (case, spaces and dashes
+    don't matter), otherwise the fallback — the service last discussed with this user."""
+    rid = (record_id or "").strip().lower().replace(" ", "_").replace("-", "_")
+    if rid and forms_of(rid)[0] is not None:
+        return rid
+    return fallback or rid
+
+
 def choose(forms: list[dict], which: str = "") -> list[dict]:
     """All forms of the record, or only those whose name/number matches what the user asked for."""
     w = (which or "").strip().lower()
@@ -95,7 +109,7 @@ async def send_forms(record_id: str, which: str, send_file: SendFile, send_text:
     """Send the record's official form(s): the PDF file with the official link, or just the link if the download fails."""
     record, forms = forms_of(record_id)
     if record is None:
-        return {"sent": False, "reason": f"No usable record '{record_id}'. Call search_gov_kb first and use its record_id."}
+        return {"sent": False, "reason": NOT_FOUND_REASON}
     if not forms:
         return {"sent": False, "reason": "This service has no downloadable form on the official website. "
                                          "Tell the user the form is given at the office (see where_to_apply)."}

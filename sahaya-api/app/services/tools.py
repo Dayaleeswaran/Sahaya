@@ -288,8 +288,8 @@ def make_tools(ctx: CallContext) -> ToolsSchema:
             name="send_form",
             description=(
                 "Send the official application form (PDF from the government website, with its official link) to the "
-                "caller's chat. Call it when the caller asks for the form or a copy of the form. Only works for a "
-                "service found with search_gov_kb in this call."
+                "caller's chat. You CAN send files to their chat. Call it when the caller asks for the form, a copy of "
+                "the form, or to send the form to their chat. Leave record_id empty for the service last discussed."
             ),
             properties={
                 "record_id": {"type": "string",
@@ -304,12 +304,12 @@ def make_tools(ctx: CallContext) -> ToolsSchema:
 
 
 async def _send_form_handler(params: FunctionCallParams, ctx: CallContext):
-    record_id = params.arguments.get("record_id") or next(
-        (key for kind, key in reversed(ctx.order) if kind == "service"), "")
+    # A missing or slightly wrong record_id falls back to the service last discussed in this call.
+    last = next((key for kind, key in reversed(ctx.order) if kind == "service"), "")
+    record_id = forms.resolve(params.arguments.get("record_id", ""), last)
     record, available = forms.forms_of(record_id)
     if record is None:
-        result = {"sent": False, "reason": "No service has been found in this call yet. Ask what they need and call "
-                                           "search_gov_kb first."}
+        result = {"sent": False, "reason": forms.NOT_FOUND_REASON}
     elif not available:
         result = {"sent": False, "reason": "This service has no downloadable form on the official website; the form "
                                            "is given at the office."}

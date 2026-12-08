@@ -1,0 +1,106 @@
+import unittest
+
+from app.services import chat
+from eval import run_eval
+
+OPTIONS = [{"record_id": "driving_licence_new", "service": "Get a driving licence for the first time"},
+           {"record_id": "driving_licence_renewal", "service": "Renew a driving licence"}]
+
+
+class GroundingGuardTests(unittest.TestCase):
+    def test_source_without_a_record_is_ungrounded(self):
+        made_up = "Steps: ...\nSource: Motor Traffic Department — https://www.rmv.gov.lk\n✅ Approved by Sahaya officer"
+        self.assertTrue(chat._ungrounded({"options": OPTIONS}, made_up))
+        self.assertTrue(chat._ungrounded({"options": OPTIONS}, "Steps ... ✅ Approved by Sahaya officer"))
+
+    def test_question_or_found_record_is_fine(self):
+        self.assertFalse(chat._ungrounded({"options": OPTIONS}, "Is this your first licence or a renewal?"))
+        found = {"options": OPTIONS, "service": {"record_id": "driving_licence_new"}}
+        self.assertFalse(chat._ungrounded(found, "Source: DMT — https://dmt.gov.lk/x\n✅ Approved by Sahaya officer"))
+        self.assertFalse(chat._ungrounded({}, "Source: DMT — https://dmt.gov.lk/x"))
+
+    def test_which_one_lists_the_options(self):
+        text = chat._which_one(OPTIONS)
+        self.assertIn("1. Get a driving licence for the first time", text)
+        self.assertIn("2. Renew a driving licence", text)
+
+
+class ApprovalLineTests(unittest.TestCase):
+    def test_fixed_text_replaces_model_wording(self):
+        found = {"service": {"record_id": "birth_certificate_copy", "approval": "Approved by Sahaya officer"}}
+        answer = "Steps...\nSource: RGD — https://rgd.gov.lk\n✅ Sahaya officer-al അംഗீகரிக்கப்பட்டது"
+        fixed = chat._fix_approval_line(answer, found, "Tanglish")
+        self.assertTrue(fixed.endswith(chat.APPROVAL_LINE["Tanglish"]))
+        self.assertNotIn("അ", fixed)
+
+    def test_left_alone_without_an_approved_record(self):
+        self.assertEqual(chat._fix_approval_line("Hi\n✅ x", {}, "English"), "Hi\n✅ x")
+        self.assertEqual(chat._fix_approval_line("Hi\n✅ x", {"service": {"verification": "draft"}}, "English"),
+                         "Hi\n✅ x")
+
+
+class FormRecordTests(unittest.TestCase):
+    def test_resolve_accepts_close_ids_and_falls_back(self):
+        from app.services import forms
+        self.assertEqual(forms.resolve("nic_lost"), "nic_lost")
+        self.assertEqual(forms.resolve(" NIC-lost "), "nic_lost")
+        self.assertEqual(forms.resolve("lost_nic_card", "nic_lost"), "nic_lost")   # a guessed id -> last service
+        self.assertEqual(forms.resolve("", "birth_certificate_copy"), "birth_certificate_copy")
+        self.assertIsNone(forms.forms_of(forms.resolve("made_up"))[0])
+
+    def test_last_service_is_remembered_per_user(self):
+        import asyncio
+        from unittest.mock import AsyncMock, patch
+        found = {"found": True, "record_id": "nic_lost", "service": "Replace a lost NIC"}
+        with patch.object(chat, "search_gov_kb", AsyncMock(return_value=found)):
+            search, _ = chat._recording_tools({}, "telegram:1")
+            asyncio.run(search("lost nic"))
+        self.assertEqual(chat.last_service("telegram:1"), "nic_lost")
+        self.assertEqual(chat.last_service("telegram:2"), "")
+
+
+class CallFormTests(unittest.TestCase):
+    def run_handler(self, ctx, arguments):
+        import asyncio
+        from types import SimpleNamespace
+        from unittest.mock import AsyncMock, patch
+        from app.services import tools
+        params = SimpleNamespace(arguments=arguments, result_callback=AsyncMock())
+
+        async def go():
+            with patch("app.services.forms.send_forms", AsyncMock(return_value={"sent": True})):
+                await tools._send_form_handler(params, ctx)
+                await asyncio.sleep(0)
+        asyncio.run(go())
+        return params.result_callback.await_args.args[0]
+
+    def test_wrong_record_id_uses_the_service_from_the_call(self):
+        from unittest.mock import AsyncMock
+        from app.services.tools import CallContext
+        ctx = CallContext(send=AsyncMock(), send_file=AsyncMock())
+        ctx.remember("service", "nic_lost", {})
+        result = self.run_handler(ctx, {"record_id": "lost_identity_card"})
+        self.assertIn("sending", result)
+
+    def test_nothing_found_yet_says_to_ask_not_refuse(self):
+        from unittest.mock import AsyncMock
+        from app.services import forms
+        from app.services.tools import CallContext
+        result = self.run_handler(CallContext(send=AsyncMock(), send_file=AsyncMock()), {})
+        self.assertEqual(result["reason"], forms.NOT_FOUND_REASON)
+
+
+class EvalCheckTests(unittest.TestCase):
+    def test_fee_found_next_to_sinhala_letters(self):
+        self.assertTrue(run_eval.facts_ok(["2,800"], "රු. 2,800ක් (එදිනම සේවාව)"))
+        self.assertTrue(run_eval.facts_ok(["1,000"], "Rs. 1000 for a new card"))
+        self.assertFalse(run_eval.facts_ok(["1,000"], "Rs. 10,000"))
+
+    def test_script(self):
+        self.assertTrue(run_eval.script_ok("si", "ඔබේ හැඳුනුම්පත නැති වුණා නම් NIC"))
+        self.assertFalse(run_eval.script_ok("si", "Your NIC was lost"))
+        self.assertTrue(run_eval.script_ok("singlish", "mage NIC eka nathi una"))
+
+
+if __name__ == "__main__":
+    unittest.main()

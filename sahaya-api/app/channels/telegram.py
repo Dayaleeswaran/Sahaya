@@ -160,20 +160,22 @@ class Telegram:
         return send_file
 
 
-    def _form_tool(self, chat_id: int):
+    def _form_tool(self, chat_id: int, user_key: str):
         """A chat tool, only offered on Telegram, that sends official application forms as PDF files."""
-        async def send_form(record_id: str, which: str = "") -> dict:
-            """Send the official application form(s) for a service to the user as a PDF file with the official link.
-            Use this ONLY when the user asks for the form / a copy of the form / the application (e.g. "send me the
-            form", "form eka evanna", "படிவத்தை அனுப்புங்கள்").
+        async def send_form(record_id: str = "", which: str = "") -> dict:
+            """Send the official application form(s) for a service to the user's chat as a PDF file with the official
+            link. You CAN send files to this chat. Use this when the user asks for the form / a copy of the form / the
+            application, or asks you to send it to their chat (e.g. "send me the form", "form eka evanna",
+            "படிவத்தை அனுப்புங்கள்").
 
             Args:
-                record_id: The record_id returned by search_gov_kb for that service (call search_gov_kb first).
+                record_id: The record_id from search_gov_kb. Leave empty for the service last discussed.
                 which: Which form, if the user named one (e.g. "translation"); empty for all of the service's forms.
             """
             async def send_text(text: str):
                 await self.client.send_message(chat_id, text, link_preview=False)
-            return await forms.send_forms(record_id, which, self._file_sender(chat_id), send_text)
+            rid = forms.resolve(record_id, chat.last_service(user_key))
+            return await forms.send_forms(rid, which, self._file_sender(chat_id), send_text)
         return send_form
 
 
@@ -247,8 +249,9 @@ class Telegram:
     async def _answer(self, event, text: str, prefix: str = "", voice: bool = False):
         """Run the chat agent (with Telegram's call-back tool) and reply; optionally also as a voice note."""
         async with self.client.action(event.chat_id, "typing"):
-            answer = await chat.reply(f"telegram:{event.sender_id}", text,
-                                      extra_tools=[self._callback_tool(event.sender_id), self._form_tool(event.chat_id)])
+            user_key = f"telegram:{event.sender_id}"
+            answer = await chat.reply(user_key, text, extra_tools=[self._callback_tool(event.sender_id),
+                                                                   self._form_tool(event.chat_id, user_key)])
         await event.reply(prefix + _telegram_format(answer), link_preview=False)
         if voice:
             async with self.client.action(event.chat_id, "record-audio"):

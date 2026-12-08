@@ -19,6 +19,9 @@ class ChatMessage(BaseModel):
 
 class ChatReply(BaseModel):
     reply: str
+    # What the answer was based on, for the web chat's side panel: "service" (public record fields), "office",
+    # or "options" (when Sahaya asks which of two services applies). Left out when nothing was looked up.
+    details: dict | None = None
 
 
 class CallOffer(BaseModel):
@@ -32,11 +35,20 @@ class CallAnswer(BaseModel):
     pc_id: str
 
 
-@router.post("/chat")
+@router.post("/chat", response_model=ChatReply, response_model_exclude_none=True)
 async def send_message(body: ChatMessage) -> ChatReply:
     log.info("Browser chat message received ({} characters)", len(body.message))
+    details: dict = {}
     with logger.contextualize(service="web"):
-        return ChatReply(reply=await chat.reply(f"web:{body.session_id}", body.message))
+        answer = await chat.reply(f"web:{body.session_id}", body.message, details=details)
+    return ChatReply(reply=answer, details=details or None)
+
+
+@router.get("/calls/ice")
+async def call_ice_servers(request: Request) -> dict:
+    """STUN/TURN servers for the browser's RTCPeerConnection (TURN is needed on mobile data)."""
+    calls: WebCalls = request.app.state.web_calls
+    return {"iceServers": await calls.ice.browser()}
 
 
 @router.post("/calls/offer")

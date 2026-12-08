@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { closePeer, exchangeOffer } from './api.js'
+import { closePeer, exchangeOffer, getIceServers } from './api.js'
 
-const ICE_SERVERS = [{ urls: 'stun:stun.l.google.com:19302' }]
 const MICROPHONE = { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
 
 export function callDuration(startedAt) {
@@ -139,7 +138,9 @@ export default function useBrowserCall(onCallEnded) {
     }
 
     try {
-      const peer = new RTCPeerConnection({ iceServers: ICE_SERVERS })
+      const iceServers = await getIceServers(AbortSignal.timeout(5_000))
+      if (current.current !== call) return
+      const peer = new RTCPeerConnection({ iceServers })
       call.peer = peer
       call.connectTimeout = setTimeout(() => finish(call, 'Call connection timed out', true), 35_000)
 
