@@ -5,6 +5,7 @@ __pycache__/
 *.session-journal
 logs/
 data/kb/index.json
+data/kb/audit.jsonl
 data/kb/forms_cache/
 data/vision/forms/
 data/vision/fonts/

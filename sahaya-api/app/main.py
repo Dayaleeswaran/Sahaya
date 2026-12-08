@@ -7,7 +7,7 @@ from loguru import logger
 
 from app.channels.web import WebCalls, chromium_dtls_compatibility
 from app.logging_config import service_logging
-from app.routes import vision, web
+from app.routes import officer, vision, web
 from app.runtime import health_response, voice_warmup
 from app.settings import WebSettings
 
@@ -45,6 +45,7 @@ def create_app(settings: WebSettings | None = None) -> FastAPI:
 
     app.include_router(web.router)
     app.include_router(vision.router)
+    app.include_router(officer.router)
 
     index = settings.web_dist / "index.html"
 
@@ -53,6 +54,7 @@ def create_app(settings: WebSettings | None = None) -> FastAPI:
         target = request.url.replace(path="/assistant")
         return RedirectResponse(target.path + (f"?{target.query}" if target.query else ""), status_code=308)
 
+    @app.get("/officer", include_in_schema=False)
     @app.get("/assistant", include_in_schema=False)
     async def assistant() -> FileResponse:
         if not index.is_file():
