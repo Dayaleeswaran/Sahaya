@@ -39,6 +39,26 @@ class ApprovalLineTests(unittest.TestCase):
                          "Hi\n✅ x")
 
 
+class FormRecordTests(unittest.TestCase):
+    def test_resolve_accepts_close_ids_and_falls_back(self):
+        from app.services import forms
+        self.assertEqual(forms.resolve("nic_lost"), "nic_lost")
+        self.assertEqual(forms.resolve(" NIC-lost "), "nic_lost")
+        self.assertEqual(forms.resolve("lost_nic_card", "nic_lost"), "nic_lost")   # a guessed id -> last service
+        self.assertEqual(forms.resolve("", "birth_certificate_copy"), "birth_certificate_copy")
+        self.assertIsNone(forms.forms_of(forms.resolve("made_up"))[0])
+
+    def test_last_service_is_remembered_per_user(self):
+        import asyncio
+        from unittest.mock import AsyncMock, patch
+        found = {"found": True, "record_id": "nic_lost", "service": "Replace a lost NIC"}
+        with patch.object(chat, "search_gov_kb", AsyncMock(return_value=found)):
+            search, _ = chat._recording_tools({}, "telegram:1")
+            asyncio.run(search("lost nic"))
+        self.assertEqual(chat.last_service("telegram:1"), "nic_lost")
+        self.assertEqual(chat.last_service("telegram:2"), "")
+
+
 class CallFormTests(unittest.TestCase):
     def run_handler(self, ctx, arguments):
         import asyncio

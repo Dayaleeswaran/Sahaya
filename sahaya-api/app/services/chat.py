@@ -295,9 +295,20 @@ Web page side panel:
 - If you ask a clarifying question (options), just ask it; the panel shows the choices as buttons."""
 
 
-def _recording_tools(details: dict) -> list:
-    """search_gov_kb / find_office wrappers that also keep what they found, for the web chat's side panel.
-    functools.wraps keeps the name, signature and docstring the model sees."""
+# The last service each user was given (user_id -> record_id). The chat history keeps only the text, so without this
+# "send me the form" in a later message left the model guessing the record_id — and a wrong guess made it say it
+# couldn't send the form.
+_last_service: dict[str, str] = {}
+
+
+def last_service(user_id: str) -> str:
+    """record_id of the service last found for this user, or ""."""
+    return _last_service.get(user_id, "")
+
+
+def _recording_tools(details: dict, user_id: str | None = None) -> list:
+    """search_gov_kb / find_office wrappers that also keep what they found, for the web chat's side panel (details)
+    and the user's last service (for send_form). functools.wraps keeps the name, signature and docstring the model sees."""
 
     @functools.wraps(search_gov_kb)
     async def search_gov_kb_recorded(query: str, lang: str = "en") -> dict:
@@ -307,6 +318,8 @@ def _recording_tools(details: dict) -> list:
         elif result.get("found") and result.get("record_id"):
             details["service"] = result
             details.pop("options", None)
+            if user_id:
+                _last_service[user_id] = result["record_id"]
         return result
 
     @functools.wraps(find_office)
@@ -376,7 +389,7 @@ async def reply(user_id: str, text: str, extra_tools: list | None = None, detail
             config=types.GenerateContentConfig(
                 system_instruction=CHAT_INSTRUCTION + (WEB_PANEL_NOTE if details is not None else ""),
                 # google-genai calls these Python functions automatically
-                tools=[*_recording_tools(found), *(extra_tools or [])],
+                tools=[*_recording_tools(found, user_id), *(extra_tools or [])],
             ),
         )
         answer = (response.text or "").strip()
