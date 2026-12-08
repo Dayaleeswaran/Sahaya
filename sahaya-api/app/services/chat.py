@@ -63,7 +63,8 @@ Target language: {target}
 Output the ASSISTANT REPLY below in the target language, with the same meaning. If it is already in the target
 language, output it unchanged. Translate every sentence, step, document name and note. Keep office names, place
 names, "NIC", every number (fees, phone numbers, dates, times), link markers like [[L1]], emoji, source names
-(e.g. "Google Maps") and the *bold* / numbered / • list formatting exactly. Do not add or remove any facts.
+(e.g. "Google Maps") and the layout exactly: the same lines and blank lines, emoji, *bold* headings, numbered and •
+lists (translate the heading words, keep their emoji and *bold*). Do not add or remove any facts.
 Output only the rewritten reply.
 
 ASSISTANT REPLY:
