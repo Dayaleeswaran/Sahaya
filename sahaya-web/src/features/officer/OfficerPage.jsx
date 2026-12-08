@@ -267,6 +267,7 @@ export default function OfficerPage() {
   const [toast, setToast] = useState(null)
   const [busy, setBusy] = useState(false)
   const [noticeOpen, setNoticeOpen] = useState(false)
+  const [previewOpen, setPreviewOpen] = useState(false)   // the citizen preview on smaller screens
   const dirty = selected === 'new' ? !same(fields, EMPTY) : record ? !same(fields, pick(record)) : false
 
   const fail = useCallback((e) => {
@@ -300,6 +301,14 @@ export default function OfficerPage() {
       setRecord(full)
       setFields(pick(full))
     } catch (e) { fail(e) }
+  }
+
+  function backToList() {
+    if (!confirmLeave()) return
+    setSelected(null)
+    setRecord(null)
+    setFields(EMPTY)
+    setPreviewOpen(false)
   }
 
   function startNew(draft) {
@@ -351,11 +360,11 @@ export default function OfficerPage() {
   const badSource = fields.source_url && !/^https?:\/\//i.test(fields.source_url)
 
   return (
-    <div className="officer">
+    <div className={`officer${selected ? ' has-record' : ''}${previewOpen ? ' preview-open' : ''}`}>
       <header className="officer-header">
         <img src={LOGO} alt="" />
         <div><h1>Sahaya</h1><small>Officer console</small></div>
-        <a className="btn ghost light" href="/assistant" target="_blank" rel="noopener">Open citizen chat</a>
+        <a className="btn ghost light chat-link" href="/assistant" target="_blank" rel="noopener">Open citizen chat</a>
         <button type="button" className="btn ghost light" onClick={() => { if (confirmLeave()) { setToken(null); setSignedIn(false) } }}>
           <PanelIcon name="logout" /> Sign out
         </button>
@@ -398,6 +407,7 @@ export default function OfficerPage() {
             </div>
           ) : (
             <>
+              <button type="button" className="back-to-list" onClick={backToList}><PanelIcon name="back" /> All records</button>
               <div className="editor-top">
                 <div>
                   <span className={`status ${STATUS[status]?.className || 'draft'}`}>{selected === 'new' ? 'New — not saved' : STATUS[status]?.label}</span>
@@ -406,6 +416,7 @@ export default function OfficerPage() {
                   {record?.verified_on && status === 'approved' && <p className="o-hint">Approved by Sahaya officer on {record.verified_on}</p>}
                 </div>
                 <div className="editor-actions">
+                  <button type="button" className="btn preview-toggle" onClick={() => setPreviewOpen(true)}><PanelIcon name="eye" /> Preview</button>
                   <button type="button" className="btn primary" onClick={save} disabled={busy || !dirty || fields.service.trim().length < 3}>Save</button>
                   {selected !== 'new' && (status === 'approved'
                     ? <button type="button" className="btn" onClick={() => setApproval(false)} disabled={busy}>Unapprove</button>
@@ -436,9 +447,10 @@ export default function OfficerPage() {
           )}
         </section>
 
-        <div className="preview">
-          <ServicePanel service={preview} preview />
+        <div className="preview-slot">
+          <ServicePanel service={preview} preview onClose={() => setPreviewOpen(false)} />
         </div>
+        {previewOpen && <button type="button" className="preview-scrim" aria-label="Close preview" onClick={() => setPreviewOpen(false)} />}
       </div>
 
       {noticeOpen && <NoticeDialog onClose={() => setNoticeOpen(false)} onDraft={(draft) => {
