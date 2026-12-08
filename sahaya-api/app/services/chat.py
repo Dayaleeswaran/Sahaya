@@ -71,6 +71,30 @@ def _split_bullet(m: re.Match) -> str:
     return f"{marker} " + ("\n• " if marker == "•" else "\n    ").join(_SENTENCE_END.split(body))
 
 
+_SOURCE_LINE = re.compile(r"^(?P<head>[^\n]*?\S)\s+[—–-]\s+(?P<url>https?://\S+)\s*$", re.MULTILINE)
+_NAMED_LINK = re.compile(r"^(?P<lead>[ \t]*(?:[•📄🔗][ \t]*)?)(?P<name>[^\n:]*[^\s:]):[ \t]+(?P<url>https?://\S+)\s*$",
+                         re.MULTILINE)
+
+
+def _link(label: str, url: str) -> str:
+    # ( ) ] would end the Markdown link early (e.g. ".../3.6.1(a)Incorporation.pdf"), so encode them.
+    url = url.rstrip(".,;").replace("(", "%28").replace(")", "%29").replace("]", "%5D")
+    return f"[{label.replace('[', '').replace(']', '').strip()}]({url})"
+
+
+def linked(text: str) -> str:
+    """For chats that show [label](url) links (Telegram, the website): turn the long raw URLs of an answer into short
+    labelled links. "Source: DRP — https://…" -> "Source: [DRP](https://…)", "• Application form: https://…" ->
+    "• [Application form](https://…)". Lines with a bare URL (e.g. a map link) are left as they are."""
+    def source(m: re.Match) -> str:
+        head = m["head"]
+        word, colon, title = head.partition(": ")
+        return f"{word}: {_link(title, m['url'])}" if colon and title.strip() else _link(head, m["url"])
+
+    text = _SOURCE_LINE.sub(source, text)
+    return _NAMED_LINK.sub(lambda m: m["lead"] + _link(m["name"], m["url"]), text)
+
+
 STYLE_PROMPT = """\
 You fix the language of an assistant's chat reply. You never answer the user yourself.
 

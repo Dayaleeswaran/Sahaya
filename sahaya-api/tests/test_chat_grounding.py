@@ -123,7 +123,29 @@ class EvalCheckTests(unittest.TestCase):
         self.assertTrue(run_eval.script_ok("singlish", "mage NIC eka nathi una"))
 
 
+ANSWER = ("*Replace a lost NIC*\nFor a citizen whose card was lost.\n\n"
+          "📄 *Form*\n• Application form: https://drp.gov.lk/forms/3.6.1(a)Form.pdf\n\n"
+          "🗺️ https://maps.google.com/?q=Galle\n\n"
+          "Source: Department for Registration of Persons — https://drp.gov.lk/en/nic.php\n"
+          "✅ Approved by Sahaya officer")
+
+
 class LayoutTests(unittest.TestCase):
+    def test_long_links_become_short_named_links(self):
+        text = chat.linked(ANSWER)
+        self.assertIn("• [Application form](https://drp.gov.lk/forms/3.6.1%28a%29Form.pdf)", text)
+        self.assertIn("Source: [Department for Registration of Persons](https://drp.gov.lk/en/nic.php)", text)
+        self.assertIn("🗺️ https://maps.google.com/?q=Galle", text)  # a bare link stays as it is
+        self.assertIn("✅ Approved by Sahaya officer", text)
+
+    def test_translated_source_word_is_kept(self):
+        self.assertEqual(chat.linked("මූලාශ්‍රය: DRP — https://drp.gov.lk"), "මූලාශ්‍රය: [DRP](https://drp.gov.lk)")
+        self.assertEqual(chat.linked("📄 Form: https://a.lk/f.pdf"), "📄 [Form](https://a.lk/f.pdf)")
+
+    def test_text_without_links_is_unchanged(self):
+        text = "Is it lost or damaged?\n1. Lost\n2. Damaged: the card is torn"
+        self.assertEqual(chat.linked(text), text)
+
     def test_whatsapp_format_tidies_spacing(self):
         self.assertEqual(chat._whatsapp_format("**Steps**  \n\n\n\n* Go\n- Pay "), "*Steps*\n\n• Go\n• Pay")
         self.assertEqual(chat._whatsapp_format("• Form: https://a.lk/f.pdf\nSource: DRP — https://drp.gov.lk\n✅ Ok"),
@@ -151,6 +173,11 @@ class LayoutTests(unittest.TestCase):
         self.assertEqual(lines[:2], ["3. Choose the company type and suffix.",
                                      "    Type the name and fix what the system shows."])
         self.assertEqual(len(lines), 6)
+
+    def test_telegram_gets_markdown_bold_and_links(self):
+        from app.channels.telegram import _telegram_format
+        text = _telegram_format("📝 *Steps*\n• Form: https://a.lk/f.pdf")
+        self.assertEqual(text, "📝 **Steps**\n• [Form](https://a.lk/f.pdf)")
 
 
 
