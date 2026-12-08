@@ -1,0 +1,20 @@
+{
+  "name": "Sahaya · Public services, made simple",
+  "short_name": "Sahaya",
+  "description": "Call or chat about Sri Lankan government services in Sinhala, Tamil or English.",
+  "id": "/",
+  "start_url": "/assistant?mode=call&source=pwa",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FBF5EA",
+  "theme_color": "#0B5A44",
+  "icons": [
+    { "src": "/img/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/img/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Call Sahaya", "url": "/assistant?mode=call&source=pwa", "icons": [{ "src": "/img/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Chat with Sahaya", "url": "/assistant?source=pwa", "icons": [{ "src": "/img/icon-192.png", "sizes": "192x192" }] }
+  ]
+}
