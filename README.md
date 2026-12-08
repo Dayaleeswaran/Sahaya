@@ -31,7 +31,7 @@ Replacing an NIC, requesting a birth certificate or registering a business can m
 The aim is simple: **a clearer answer, the right papers, fewer avoidable trips.**
 
 > [!NOTE]
-> **Prototype in development.** Sahaya supports chat, calls, and [document tools](sahaya-api/README.md#document-tools) on the web, WhatsApp, and Telegram. The officer console is planned.
+> **Prototype in development.** Sahaya supports chat, calls, and [document tools](sahaya-api/README.md#document-tools) on the web, WhatsApp, and Telegram. Officers review and approve the service records in the [officer console](sahaya-api/README.md#officer-console).
 
 <img src="assets/sahaya-journey.svg" alt="Ask naturally, prepare with clarity, and visit with confidence. A question becomes a checklist, source references and help with the official form." width="100%">
 
@@ -144,7 +144,7 @@ flowchart TB
     class KB,PDF,REVIEW data
 ```
 
-*The diagram includes planned document and officer workflows. The web API and the Telegram, WhatsApp, and Twilio services run independently and share the chat, voice, and knowledge code.*
+*The web API and the Telegram, WhatsApp, and Twilio services run independently and share the chat, voice, and knowledge code.*
 
 <details>
 <summary><b>Engineering notes — behind the conversation</b></summary>
@@ -171,9 +171,9 @@ Exact model IDs, language coverage, provider limits and hosting choices should b
 | Product definition | Scope, features and architecture documented | Validate requirements with an office and citizens. |
 | Brand and documentation | Supplied logo, animated intro and README assets | Review the story and accessibility with the team. |
 | Voice and chat | React chat and calls with optional WhatsApp and Telegram integrations | Validate each channel with real conversations. |
-| Knowledge and officer console | Source-linked service records with semantic and keyword search | Build the officer review workflow. |
+| Knowledge and officer console | Source-linked service records with semantic and keyword search; an [officer console](sahaya-api/README.md#officer-console) to review, edit, draft from a notice and approve them | Validate the review workflow with an officer. |
 | Document and form tools | Document checks, letter explanations, and NIC PDF preparation on all three channels | Validate the flows with synthetic images and the installed official templates. |
-| Evaluation | No results supplied | Run native-speaker and task-completion evaluations. |
+| Evaluation | [Automatic checks](sahaya-api/eval/README.md) on 40 questions in five languages; native-speaker ratings not yet collected | Collect native-speaker ratings and task-completion results. |
 | Public demo | No published URL supplied | Record a working walkthrough. |
 
 ### The first demonstration we want to earn
@@ -191,7 +191,27 @@ Success means useful, grounded guidance and a reviewable form. Fewer trips and b
 
 Use around 40 representative prompts spanning Sinhala, Tamil, English, Singlish and Tanglish. Have two native speakers per language rate language match, naturalness, correctness, grounding and handling of out-of-scope questions.
 
-Also check document-reading errors, form-field accuracy after review, readiness-check usefulness and time to a complete checklist. Publish results and failure cases once the prototype can be tested; no scores are available yet.
+Also check document-reading errors, form-field accuracy after review, readiness-check usefulness and time to a complete checklist.
+
+**Automatic results so far** (December 2026, chat answers as on Telegram and WhatsApp, [how to run](sahaya-api/eval/README.md)):
+
+| Check | Result |
+|:---|:---|
+| Answers passing every check | 35 of 40 |
+| Reply in the language and script of the question | 40 of 40 |
+| Official source and approval line when a record was used | 26 of 26 |
+| No source or approval line when no record was used | 11 of 11 |
+| Median reply time | about 6 seconds |
+
+Four of the other five answers asked which situation applies (for example a new or a lost passport) instead of answering straight away. One vague question ("a problem with my identity card") got the damaged-card answer instead of a clarifying question.
+
+These checks found and led to fixes for:
+
+- a reply that cited a made-up source with an approval line;
+- an approval line written partly in another script;
+- internal record IDs shown to citizens.
+
+Native-speaker ratings are not collected yet.
 
 </details>
 
