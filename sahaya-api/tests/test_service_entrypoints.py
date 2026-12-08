@@ -53,7 +53,7 @@ class ServiceEntrypointTests(unittest.TestCase):
                 self.assertEqual(client.delete("/api/calls/unknown-peer").status_code, 204)
                 response = client.post("/api/chat", json={"session_id": session, "message": " Test prompt "})
                 self.assertEqual(response.json(), {"reply": "Visit the official source."})
-            reply.assert_awaited_once_with(f"web:{session}", "Test prompt")
+            reply.assert_awaited_once_with(f"web:{session}", "Test prompt", details={})
         web_log = (self.logs / "web.log").read_text(encoding="utf-8")
         self.assertIn("Browser chat message received", web_log)
         self.assertNotIn("Test prompt", web_log)
