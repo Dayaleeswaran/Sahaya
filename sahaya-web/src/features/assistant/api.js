@@ -39,6 +39,20 @@ export async function sendChat(sessionId, message, signal) {
   return reply
 }
 
+const FALLBACK_ICE = [{ urls: 'stun:stun.l.google.com:19302' }]
+
+// STUN + TURN from the API. TURN relays the audio when mobile data (carrier NAT) blocks a direct path.
+export async function getIceServers(signal) {
+  try {
+    const response = await fetch('/api/calls/ice', { signal })
+    if (!response.ok) return FALLBACK_ICE
+    const { iceServers } = await response.json()
+    return Array.isArray(iceServers) && iceServers.length ? iceServers : FALLBACK_ICE
+  } catch {
+    return FALLBACK_ICE
+  }
+}
+
 export function exchangeOffer(offer, signal) {
   return post('/api/calls/offer', { sdp: offer.sdp, type: offer.type }, signal)
 }
