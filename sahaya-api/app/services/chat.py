@@ -173,6 +173,22 @@ def _target_style(user_text: str) -> str:
     return "English"
 
 
+def spoken_language(user_text: str) -> str:
+    """The language a voice message for this user should be spoken in: "si", "ta" or "en". Singlish and Tanglish
+    readers hear Sinhala and Tamil — text-to-speech reads romanised Sinhala/Tamil like English words."""
+    return {"Sinhala": "si", "Singlish": "si", "Tamil": "ta", "Tanglish": "ta"}.get(_target_style(user_text), "en")
+
+
+_voice_said: dict[str, str] = {}  # user -> what the voice message of Sahaya's last reply said
+
+
+def note_voice_message(user_id: str, spoken: str) -> None:
+    """Remember that the last reply was a voice message, and what it said. The user's next message gets a one-time
+    note about it, so "more details" is answered with another voice message that adds what this one left out.
+    (Not put in the history: the model copied such notes into its replies.)"""
+    _voice_said[user_id] = spoken
+
+
 def _needs_style_pass(user_text: str, answer: str) -> bool:
     """Skip the extra step when it can't change anything: a script message whose reply is already in that script."""
     if _SI.search(user_text) or _TA.search(user_text):
@@ -447,6 +463,10 @@ async def reply(user_id: str, text: str, extra_tools: list | None = None, detail
     # Tell the model which language THIS message is in, so it doesn't carry on in the style of older messages.
     target = _target_style(text)
     hint = f"\n\n[Reply language: {target} — {_TARGET_NOTES[target]}]"
+    if said := _voice_said.pop(user_id, None):
+        hint += (f"\n[Your last reply was sent as a voice message. It said: \"{said[:600]}\". If the user now asks for "
+                 "more details or to go on, call send_voice_message again with what it left out — unless they ask "
+                 "for text. Never write this note in your reply.]")
     contents = list(history) + [types.Content(role="user", parts=[types.Part(text=text + hint)])]
     model = os.getenv("CHAT_MODEL", "gemini-3.5-flash-lite")
     found = details if details is not None else {}  # what the tools found for this answer (also used for the guard)
