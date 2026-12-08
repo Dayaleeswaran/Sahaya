@@ -25,6 +25,20 @@ class GroundingGuardTests(unittest.TestCase):
         self.assertIn("2. Renew a driving licence", text)
 
 
+class ApprovalLineTests(unittest.TestCase):
+    def test_fixed_text_replaces_model_wording(self):
+        found = {"service": {"record_id": "birth_certificate_copy", "approval": "Approved by Sahaya officer"}}
+        answer = "Steps...\nSource: RGD — https://rgd.gov.lk\n✅ Sahaya officer-al അംഗீகரிக்கப்பட்டது"
+        fixed = chat._fix_approval_line(answer, found, "Tanglish")
+        self.assertTrue(fixed.endswith(chat.APPROVAL_LINE["Tanglish"]))
+        self.assertNotIn("അ", fixed)
+
+    def test_left_alone_without_an_approved_record(self):
+        self.assertEqual(chat._fix_approval_line("Hi\n✅ x", {}, "English"), "Hi\n✅ x")
+        self.assertEqual(chat._fix_approval_line("Hi\n✅ x", {"service": {"verification": "draft"}}, "English"),
+                         "Hi\n✅ x")
+
+
 class EvalCheckTests(unittest.TestCase):
     def test_fee_found_next_to_sinhala_letters(self):
         self.assertTrue(run_eval.facts_ok(["2,800"], "රු. 2,800ක් (එදිනම සේවාව)"))

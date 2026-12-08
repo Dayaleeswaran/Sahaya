@@ -329,6 +329,23 @@ def _ungrounded(found: dict, answer: str) -> bool:
     return bool(found.get("options")) and not found.get("service") and bool(_GOV_LINK.search(answer) or "✅" in answer)
 
 
+# The approval line is fixed text, not model output: the language pass once wrote it half in Malayalam script.
+APPROVAL_LINE = {
+    "English": "✅ Approved by Sahaya officer",
+    "Sinhala": "✅ Sahaya නිලධාරියෙකු විසින් අනුමත කර ඇත",
+    "Tamil": "✅ Sahaya அதிகாரியால் அங்கீகரிக்கப்பட்டது",
+    "Singlish": "✅ Sahaya officer kenek approve karala",
+    "Tanglish": "✅ Sahaya officer approve pannirukkanga",
+}
+
+
+def _fix_approval_line(answer: str, found: dict, target: str) -> str:
+    """When the answer used an officer-approved record, its ✅ line is replaced by the fixed text for the language."""
+    if not (found.get("service") or {}).get("approval"):
+        return answer
+    return re.sub(r"^✅.*$", APPROVAL_LINE[target], answer, flags=re.MULTILINE)
+
+
 def _which_one(options: list[dict]) -> str:
     choices = "\n".join(f"{i}. {o['service']}" for i, o in enumerate(options, 1))
     return f"Which of these is your situation?\n{choices}\nReply with the number or tell me in your own words."
@@ -368,6 +385,7 @@ async def reply(user_id: str, text: str, extra_tools: list | None = None, detail
             answer = _which_one(found["options"])
         if answer and _needs_style_pass(text, answer):
             answer = await _match_style(text, answer)  # the fast model tends to paste English records as-is
+        answer = _fix_approval_line(answer, found, target)
         answer = _whatsapp_format(answer) or FALLBACK_REPLY
     except Exception as error:
         details = getattr(error, "details", None)
