@@ -200,16 +200,19 @@ Also check document-reading errors, form-field accuracy after review, readiness-
 | Answers passing every check | 35 of 40 |
 | Reply in the language and script of the question | 40 of 40 |
 | Official source and approval line when a record was used | 26 of 26 |
-| No source or approval line when no record was used | 11 of 11 |
+| No source or approval line when no record was used | 12 of 12 |
+| Service answers laid out in short sections | 25 of 26 |
 | Median reply time | about 6 seconds |
 
-Four of the other five answers asked which situation applies (for example a new or a lost passport) instead of answering straight away. One vague question ("a problem with my identity card") got the damaged-card answer instead of a clarifying question.
+Four of the other five answers asked which situation applies (for example a new or a lost passport, or a first or renewed driving licence) instead of answering straight away. The fifth, a Tamil company-registration answer, has one step written as a single 314-character sentence.
 
 These checks found and led to fixes for:
 
 - a reply that cited a made-up source with an approval line;
 - an approval line written partly in another script;
-- internal record IDs shown to citizens.
+- internal record IDs shown to citizens;
+- a vague question ("a problem with my identity card") answered as a damaged card instead of asking which situation applies;
+- long, unstructured answers with headings in a different order each time and 150-character links.
 
 Native-speaker ratings are not collected yet.
 
