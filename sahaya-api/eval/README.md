@@ -36,6 +36,7 @@ The script checks each answer for the following:
 - The key fee appears in the answer.
 - The official source link appears.
 - The approval line appears.
+- A service answer is laid out in short sections: a bold title and at least one bold heading, and no line without a link longer than 300 characters.
 - There is no source or approval line when no record was used.
 - Sahaya asked which situation applies, when it should.
 - An office was found.
