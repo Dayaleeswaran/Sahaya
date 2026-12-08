@@ -39,6 +39,37 @@ class ApprovalLineTests(unittest.TestCase):
                          "Hi\n✅ x")
 
 
+class CallFormTests(unittest.TestCase):
+    def run_handler(self, ctx, arguments):
+        import asyncio
+        from types import SimpleNamespace
+        from unittest.mock import AsyncMock, patch
+        from app.services import tools
+        params = SimpleNamespace(arguments=arguments, result_callback=AsyncMock())
+
+        async def go():
+            with patch("app.services.forms.send_forms", AsyncMock(return_value={"sent": True})):
+                await tools._send_form_handler(params, ctx)
+                await asyncio.sleep(0)
+        asyncio.run(go())
+        return params.result_callback.await_args.args[0]
+
+    def test_wrong_record_id_uses_the_service_from_the_call(self):
+        from unittest.mock import AsyncMock
+        from app.services.tools import CallContext
+        ctx = CallContext(send=AsyncMock(), send_file=AsyncMock())
+        ctx.remember("service", "nic_lost", {})
+        result = self.run_handler(ctx, {"record_id": "lost_identity_card"})
+        self.assertIn("sending", result)
+
+    def test_nothing_found_yet_says_to_ask_not_refuse(self):
+        from unittest.mock import AsyncMock
+        from app.services import forms
+        from app.services.tools import CallContext
+        result = self.run_handler(CallContext(send=AsyncMock(), send_file=AsyncMock()), {})
+        self.assertEqual(result["reason"], forms.NOT_FOUND_REASON)
+
+
 class EvalCheckTests(unittest.TestCase):
     def test_fee_found_next_to_sinhala_letters(self):
         self.assertTrue(run_eval.facts_ok(["2,800"], "රු. 2,800ක් (එදිනම සේවාව)"))
