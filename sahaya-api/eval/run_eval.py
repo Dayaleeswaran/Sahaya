@@ -63,6 +63,16 @@ def facts_ok(facts: list[str], answer: str) -> bool:
     return all(re.search(rf"(?<!\d){re.escape(_digits(f))}(?!\d)", body) for f in facts)  # 1,000 is not in 10,000
 
 
+_HEADING = re.compile(r"^[^\w*]*\*[^*\n]+\*\s*:?\s*$", re.MULTILINE)  # "📋 *Documents to bring*" on its own line
+
+
+def layout_ok(answer: str, max_line: int = 300) -> bool:
+    """Is a service answer laid out to scan on a phone? At least a title and one section heading in bold on their own
+    lines, and no paragraph (a line without a link) longer than max_line characters."""
+    long_line = any(len(line) > max_line for line in answer.splitlines() if not _URL.search(line))
+    return len(_HEADING.findall(answer)) >= 2 and not long_line
+
+
 def record_by_id() -> dict:
     return {r["id"]: r for r in kb.load_records()}
 
@@ -98,7 +108,8 @@ def check_answer(q: dict, answer: str, details: dict, records: dict, channel: st
     # a source or approval line is only allowed when a record was actually used for this answer
     clean = not any(".gov.lk" in link for link in _URL.findall(answer)) and "✅" not in answer
     c = {"language": script_ok(q["lang"], answer, 0.35 if kind == "office" else 0.6), "found": None, "facts": None,
-         "source": None, "approval": None, "no_made_up_source": None, "clarified": None, "office": None}
+         "source": None, "approval": None, "layout": None, "no_made_up_source": None, "clarified": None,
+         "office": None}
     if kind == "record":
         record = records[q["record"]]
         c["found"] = service == q["record"]
@@ -107,6 +118,7 @@ def check_answer(q: dict, answer: str, details: dict, records: dict, channel: st
             domain = urlparse(record["source_url"]).netloc.removeprefix("www.")
             c["source"] = domain in answer
             c["approval"] = ("✅" in answer) if record.get("status") == "approved" else None
+            c["layout"] = layout_ok(answer)
         else:
             # instead of answering, Sahaya may ask which situation applies (new / lost / child passport)
             c["clarified"] = q["record"] in options or answer.rstrip().endswith("?")
@@ -198,6 +210,7 @@ def report(rows: list[dict], answers: bool, channel: str = "text") -> str:
         lines += ["", "## Answer checks", "", "| Check | Passed |", "|---|---|"]
         names = {"language": "Reply in the question's script", "found": "Right record used",
                  "facts": "Key fee in the answer", "source": "Official source link", "approval": "Approval line",
+                 "layout": "Laid out in short sections",
                  "no_made_up_source": "No source or approval line without a record",
                  "clarified": "Asked which situation applies", "office": "Office found"}
         for key, name in names.items():

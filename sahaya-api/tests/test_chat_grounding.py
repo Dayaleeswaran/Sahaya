@@ -179,6 +179,9 @@ class LayoutTests(unittest.TestCase):
         text = _telegram_format("📝 *Steps*\n• Form: https://a.lk/f.pdf")
         self.assertEqual(text, "📝 **Steps**\n• [Form](https://a.lk/f.pdf)")
 
+    def test_eval_layout_check(self):
+        self.assertTrue(run_eval.layout_ok(ANSWER))
+        self.assertFalse(run_eval.layout_ok("Bring your birth certificate. " * 20))
 
 
 if __name__ == "__main__":
