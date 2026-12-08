@@ -31,12 +31,21 @@ CALLBACK_RING_SECS = 30
 CALLBACK_COOLDOWN_SECS = 600
 MISSED_MESSAGE_MAX_AGE = 3600
 MESSAGE_ERROR_REPLY = "Sorry, something went wrong. Please try again in a minute, or call me 📞."
+VOICE_FAILED_REPLY = "Sorry, I couldn't record the voice message just now. Please try again, or call me 📞."
 CALLBACK_PRIVACY_HELP = (
     "I can't call you because your Telegram privacy settings block calls from me.\n"
     "To allow it: Settings → Privacy and Security → Calls → \"Who can call me?\" → Everybody "
     "(or add Sahaya to your contacts). Then ask me to call you again.\n"
     "Or just tap 📞 to call me now."
 )
+
+
+def _has_script(text: str, lang: str) -> bool:
+    """True if the text is written mostly in Sinhala ("si") or Tamil ("ta") script."""
+    lo, hi = (0x0D80, 0x0DFF) if lang == "si" else (0x0B80, 0x0BFF)
+    native = sum(lo <= ord(c) <= hi for c in text)
+    latin = sum(c.isascii() and c.isalpha() for c in text)
+    return native > latin
 
 
 def _telegram_format(text: str) -> str:
@@ -55,6 +64,7 @@ class Telegram:
         self.tasks = BackgroundTasks()
         self._last_callback: dict[int, float] = {}
         self._pending_callbacks: set[int] = set()
+        self._last_answer: dict[str, str] = {}  # user -> Sahaya's last text answer (for "send it as a voice message")
         self._closing = False
 
     async def start(self):
@@ -247,22 +257,74 @@ class Telegram:
 
 
     # Text messages to the Sahaya account -> same chat agent as WhatsApp.
+    # ---------- voice messages ----------
+    async def _send_voice_note(self, chat_id: int, text: str) -> bool:
+        """Speak the text (Gemini text-to-speech) and send it as a Telegram voice note. False if it couldn't be made."""
+        async with self.client.action(chat_id, "record-audio"):
+            note = await replies.speak(text)
+        if not note:
+            return False
+        ogg, seconds = note
+        file = io.BytesIO(ogg)
+        file.name = "sahaya-reply.ogg"
+        await self.client.send_file(chat_id, file, voice_note=True,
+                                    attributes=[DocumentAttributeAudio(duration=seconds, voice=True)])
+        return True
+
+    async def _voice_in_background(self, chat_id: int, text: str, lang: str):
+        """Speak in the user's language: Sinhala for Sinhala/Singlish users, Tamil for Tamil/Tanglish users (a
+        romanised text would be read out like English). The translation keeps every number; if it can't be made,
+        the text is spoken as it is."""
+        if lang in ("si", "ta") and not _has_script(text, lang):
+            text = await chat.translate(text, lang) or text
+        if not await self._send_voice_note(chat_id, text):
+            await self.client.send_message(chat_id, VOICE_FAILED_REPLY)
+
+    def _voice_tool(self, chat_id: int, user_key: str, sent: list, lang: str = "en"):
+        """A chat tool, only offered on Telegram, that sends a voice message (voice note) to the user's chat."""
+        async def send_voice_message(text: str = "") -> dict:
+            """Send a voice message (a voice note the user can play) to the user's chat. You CAN send voice messages
+            in this chat. Use this when the user asks for a voice message, an audio, to hear it, or to have something
+            read out (e.g. "send me a voice message", "voice eka evanna", "voice note la sollu",
+            "குரல் செய்தி அனுப்புங்கள்"), and when they ask for more after a voice message.
+
+            Args:
+                text: What to say, as short, natural spoken sentences in the user's language (Sinhala script for
+                    Sinhala or Singlish users, Tamil script for Tamil or Tanglish users): no links, no emoji, no
+                    lists or headings. Use only facts already given in this conversation or found with search_gov_kb
+                    (copy every fee and number exactly). For a long answer give the main points in under one minute
+                    (about 120 words); for "more details", say what the earlier voice message left out.
+                    Leave empty to read out your last answer.
+            """
+            say = text.strip() or self._last_answer.get(user_key, "")
+            if not replies.spoken_text(say):
+                return {"status": "nothing_to_send", "message": "There is nothing to read out yet. Ask what they need."}
+            sent.append(say)
+            self.tasks.start(self._voice_in_background(chat_id, say, lang), service="telegram",
+                             name="Telegram voice message")
+            return {"status": "sending",
+                    "message": "The voice message is being recorded and will arrive in a few seconds. Tell the user "
+                               "this in one short sentence. Don't repeat its content in the text reply."}
+        return send_voice_message
+
+
     async def _answer(self, event, text: str, prefix: str = "", voice: bool = False):
-        """Run the chat agent (with Telegram's call-back tool) and reply; optionally also as a voice note."""
+        """Run the chat agent (with Telegram's call-back, form and voice tools) and reply; when the user sent a voice
+        note, the answer is also sent as a voice note (unless the agent already sent one)."""
+        voice_sent: list = []
         async with self.client.action(event.chat_id, "typing"):
             user_key = f"telegram:{event.sender_id}"
             answer = await chat.reply(user_key, text, extra_tools=[self._callback_tool(event.sender_id),
-                                                                   self._form_tool(event.chat_id, user_key)])
+                                                                   self._form_tool(event.chat_id, user_key),
+                                                                   self._voice_tool(event.chat_id, user_key, voice_sent,
+                                                                                    chat.spoken_language(text))])
         await event.reply(prefix + _telegram_format(answer), link_preview=False)
-        if voice:
-            async with self.client.action(event.chat_id, "record-audio"):
-                note = await replies.speak(answer)
-            if note:
-                ogg, seconds = note
-                file = io.BytesIO(ogg)
-                file.name = "sahaya-reply.ogg"
-                await self.client.send_file(event.chat_id, file, voice_note=True,
-                                       attributes=[DocumentAttributeAudio(duration=seconds, voice=True)])
+        if voice_sent:  # so "more details" next knows what the voice message said, and that the user is listening
+            chat.note_voice_message(user_key, " ".join(voice_sent))
+        else:
+            self._last_answer[user_key] = answer  # what "read that out" / "send it as a voice message" refers to
+        if voice and not voice_sent:
+            await self._send_voice_note(event.chat_id, answer)
 
 
     async def on_message(self, event):

@@ -129,11 +129,15 @@ _SINGLISH = set("""eka ekak ekata ekka mage mata mama oya oyage oyata oyala api 
 koheda kohenda kiyada kiyanna karanna karanne karapu karala nathi naththe naha una wuna unama giya wela wenna
 puluwanda puluwan puluwand denna dennako ganna gannako yanna evanna ewanna ewanawada thiyenawa tiyenawa thiyanawa
 thiyenne tiyenne gana ganna oneda onida ona oni ane aney hari harida neda nedda ithin dan ada heta wage nisa
-walata wala ge gihin aran kiyala balanna danna dannawa""".split())
+walata wala ge gihin aran kiyala balanna danna dannawa widiyata wisthara wistara thawa thawath tawa kiyannako
+ahanna yawanna yawannako mokak monawa kawda koheda lassanata hodata poddak tikak godak""".split())
 _TANGLISH = set("""en enna ennai enakku ungal unga ungalukku ungaloda naan nan naanga pannanum pannunga panna panren
 pannalam kaanom kaanala venum vendum irukku iruku illa illai epdi eppadi enga engae yenna sollunga anuppunga
 tholainjiruchu tholanjiruchu tholanjirichu tholainthathu seiyanum seiyya aachu achu poganum vanakkam nandri sari
-ippo inga anga aana athu ithu edhu yaaru""".split())
+ippo inga anga aana athu ithu edhu yaaru sollu solunga sonna kelu theriyum theriyala melathiga melathika mela
+vibarangal vibarangala vibaram vivaram vivarangal anuppu anupu anupunga anuppi kudu kudunga kodunga thaanga venuma
+eppo ethuku ennoda neenga nenga ungaluku la kitta kooda mattum podhum pothum pannu paaru paarunga seri romba konjam
+innum adhu idhu ethu entha antha intha pathi patri thaan dhaan""".split())
 
 
 # A message that is only a greeting (any language) gets this English welcome; after that Sahaya follows the user's
@@ -167,6 +171,22 @@ def _target_style(user_text: str) -> str:
     if si or ta:
         return "Singlish" if si >= ta else "Tanglish"
     return "English"
+
+
+def spoken_language(user_text: str) -> str:
+    """The language a voice message for this user should be spoken in: "si", "ta" or "en". Singlish and Tanglish
+    readers hear Sinhala and Tamil — text-to-speech reads romanised Sinhala/Tamil like English words."""
+    return {"Sinhala": "si", "Singlish": "si", "Tamil": "ta", "Tanglish": "ta"}.get(_target_style(user_text), "en")
+
+
+_voice_said: dict[str, str] = {}  # user -> what the voice message of Sahaya's last reply said
+
+
+def note_voice_message(user_id: str, spoken: str) -> None:
+    """Remember that the last reply was a voice message, and what it said. The user's next message gets a one-time
+    note about it, so "more details" is answered with another voice message that adds what this one left out.
+    (Not put in the history: the model copied such notes into its replies.)"""
+    _voice_said[user_id] = spoken
 
 
 def _needs_style_pass(user_text: str, answer: str) -> bool:
@@ -406,10 +426,23 @@ APPROVAL_LINE = {
 
 
 def _fix_approval_line(answer: str, found: dict, target: str) -> str:
-    """When the answer used an officer-approved record, its ✅ line is replaced by the fixed text for the language."""
-    if not (found.get("service") or {}).get("approval"):
+    """When the answer used an officer-approved record, its ✅ line is replaced by the fixed text for the language.
+    If the model wrote the approval line without the ✅ (seen after translation), the fixed line goes right after the
+    Source line, replacing a short line there (the reworded approval line)."""
+    service = found.get("service") or {}
+    if not service.get("approval"):
         return answer
-    return re.sub(r"^✅.*$", APPROVAL_LINE[target], answer, flags=re.MULTILINE)
+    line = APPROVAL_LINE[target]
+    if re.search(r"^✅", answer, flags=re.MULTILINE):
+        return re.sub(r"^✅.*$", line, answer, flags=re.MULTILINE)
+    lines = answer.split("\n")
+    url = service.get("source_url") or "\0"
+    at = next((i for i in range(len(lines) - 1, -1, -1) if url in lines[i]), None)
+    if at is None:
+        return answer.rstrip() + "\n" + line
+    after = lines[at + 1] if at + 1 < len(lines) else ""
+    reworded = after.strip() and len(after) < 80 and not re.search(r"\d|\?|https?://", after)
+    return "\n".join(lines[:at + 1] + [line] + lines[at + (2 if reworded else 1):])
 
 
 def _which_one(options: list[dict]) -> str:
@@ -430,6 +463,10 @@ async def reply(user_id: str, text: str, extra_tools: list | None = None, detail
     # Tell the model which language THIS message is in, so it doesn't carry on in the style of older messages.
     target = _target_style(text)
     hint = f"\n\n[Reply language: {target} — {_TARGET_NOTES[target]}]"
+    if said := _voice_said.pop(user_id, None):
+        hint += (f"\n[Your last reply was sent as a voice message. It said: \"{said[:600]}\". If the user now asks for "
+                 "more details or to go on, call send_voice_message again with what it left out — unless they ask "
+                 "for text. Never write this note in your reply.]")
     contents = list(history) + [types.Content(role="user", parts=[types.Part(text=text + hint)])]
     model = os.getenv("CHAT_MODEL", "gemini-3.5-flash-lite")
     found = details if details is not None else {}  # what the tools found for this answer (also used for the guard)
