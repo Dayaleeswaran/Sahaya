@@ -33,6 +33,19 @@ class ApprovalLineTests(unittest.TestCase):
         self.assertTrue(fixed.endswith(chat.APPROVAL_LINE["Tanglish"]))
         self.assertNotIn("അ", fixed)
 
+    def test_approval_line_without_the_tick_is_fixed(self):
+        found = {"service": {"record_id": "death_certificate_copy", "approval": "Approved by Sahaya officer",
+                             "source_url": "https://rgd.gov.lk/death"}}
+        reworded = ("• Form: https://rgd.gov.lk/f.pdf\n\nSource: RGD — https://rgd.gov.lk/death\n"
+                    "சகாய அதிகாரியால் அங்கீகரிக்கப்பட்டது")
+        self.assertEqual(chat._fix_approval_line(reworded, found, "Tamil").split("\n")[-2:],
+                         ["Source: RGD — https://rgd.gov.lk/death", chat.APPROVAL_LINE["Tamil"]])
+        missing = "Source: RGD — https://rgd.gov.lk/death\nDo you want the form? I can send it."
+        self.assertEqual(chat._fix_approval_line(missing, found, "English").split("\n"),
+                         ["Source: RGD — https://rgd.gov.lk/death", chat.APPROVAL_LINE["English"],
+                          "Do you want the form? I can send it."])  # a real line after the source is kept
+        self.assertTrue(chat._fix_approval_line("Steps only", found, "English").endswith(chat.APPROVAL_LINE["English"]))
+
     def test_left_alone_without_an_approved_record(self):
         self.assertEqual(chat._fix_approval_line("Hi\n✅ x", {}, "English"), "Hi\n✅ x")
         self.assertEqual(chat._fix_approval_line("Hi\n✅ x", {"service": {"verification": "draft"}}, "English"),

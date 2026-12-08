@@ -406,10 +406,23 @@ APPROVAL_LINE = {
 
 
 def _fix_approval_line(answer: str, found: dict, target: str) -> str:
-    """When the answer used an officer-approved record, its ✅ line is replaced by the fixed text for the language."""
-    if not (found.get("service") or {}).get("approval"):
+    """When the answer used an officer-approved record, its ✅ line is replaced by the fixed text for the language.
+    If the model wrote the approval line without the ✅ (seen after translation), the fixed line goes right after the
+    Source line, replacing a short line there (the reworded approval line)."""
+    service = found.get("service") or {}
+    if not service.get("approval"):
         return answer
-    return re.sub(r"^✅.*$", APPROVAL_LINE[target], answer, flags=re.MULTILINE)
+    line = APPROVAL_LINE[target]
+    if re.search(r"^✅", answer, flags=re.MULTILINE):
+        return re.sub(r"^✅.*$", line, answer, flags=re.MULTILINE)
+    lines = answer.split("\n")
+    url = service.get("source_url") or "\0"
+    at = next((i for i in range(len(lines) - 1, -1, -1) if url in lines[i]), None)
+    if at is None:
+        return answer.rstrip() + "\n" + line
+    after = lines[at + 1] if at + 1 < len(lines) else ""
+    reworded = after.strip() and len(after) < 80 and not re.search(r"\d|\?|https?://", after)
+    return "\n".join(lines[:at + 1] + [line] + lines[at + (2 if reworded else 1):])
 
 
 def _which_one(options: list[dict]) -> str:
