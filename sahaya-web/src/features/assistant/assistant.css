@@ -1,40 +1,36 @@
 .sahaya-assistant {
   --app: #fffdf7;
-  --panel: #f7f3e9;
+  --panel: #f4efe2;
   --ink: #17382c;
   --muted: #54685e;
   --green: #125440;
   --deep-green: #103d30;
   --gold: #aa792a;
-  --rule: #dedfd2;
+  --gold-soft: #f3e6c8;
+  --rule: #e2ddcd;
   --red: #a32b3d;
-  --gutter: clamp(16px, 5vw, 58px);
+  --gutter: clamp(14px, 3vw, 32px);
+  --serif: "Fraunces", Georgia, "Times New Roman", serif;
 
-  min-height: 100dvh;
-  padding: clamp(16px, 4dvh, 40px) clamp(16px, 5vw, 64px);
-  display: grid;
-  place-items: center;
+  height: 100dvh;
   background: #eae7dc;
   color: var(--ink);
-  font: 16px/1.55 "Inter", "Noto Sans Sinhala", "Noto Sans Tamil", "Segoe UI", "Nirmala UI", sans-serif;
+  font: 15px/1.55 "Inter", "Noto Sans Sinhala", "Noto Sans Tamil", "Segoe UI", "Nirmala UI", sans-serif;
 }
 
+/* chat on the left, the live checklist on the right */
 .sahaya-assistant .assistant-shell {
   position: relative;
-  width: min(100%, 900px);
-  height: min(820px, calc(100dvh - 2 * clamp(16px, 4dvh, 40px)));
-  min-height: 420px;
-  display: flex;
-  flex-direction: column;
-  padding: 0;
+  height: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(340px, 30vw, 430px);
   overflow: hidden;
+  padding: 0;  /* the landing page gives every <section> vertical padding */
   background: var(--app);
-  border: 1px solid #d5d8ca;
-  border-radius: 22px;
-  box-shadow: 0 18px 48px #17382c16;
 }
 
-.sahaya-assistant .conversation { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.sahaya-assistant .conversation { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.sahaya-assistant .panel-slot { min-height: 0; border-inline-start: 1px solid var(--rule); }
 .sahaya-assistant button { font: inherit; cursor: pointer; }
 .sahaya-assistant button:disabled { cursor: default; opacity: .58; }
 .sahaya-assistant :is(a, button, textarea):focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
@@ -43,10 +39,12 @@
   flex: none;
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 17px var(--gutter);
+  gap: 12px;
+  min-height: 64px;
+  padding: 8px var(--gutter) 8px 10px;
   background: var(--deep-green);
   color: #fffdf7;
+  box-shadow: inset 0 -3px 0 var(--gold);
 }
 
 .sahaya-assistant .assistant-header svg { width: 19px; height: 19px; fill: currentColor; flex: none; }
@@ -54,25 +52,27 @@
   display: grid;
   place-items: center;
   flex: none;
-  width: 44px;
-  height: 44px;
+  width: 40px;
+  height: 40px;
   color: inherit;
-  border-radius: 12px;
+  border-radius: 10px;
 }
 .sahaya-assistant .ib:hover { background: #ffffff18; }
 
-.sahaya-assistant .avatar { width: 47px; height: 47px; padding: 3px; border-radius: 50%; background: #fff; object-fit: contain; flex: none; }
+.sahaya-assistant .avatar { width: 40px; height: 40px; padding: 3px; border-radius: 50%; background: #fff; object-fit: contain; flex: none; }
 .sahaya-assistant .who { flex: 1; min-width: 0; }
-.sahaya-assistant .who h1 { margin: 0; color: inherit; font: 700 25px/1.06 var(--serif); letter-spacing: -.025em; }
-.sahaya-assistant .who small { display: block; color: #d1e2d7; font-size: 12px; margin-top: 4px; }
+.sahaya-assistant .who h1 { margin: 0; color: inherit; font: 700 20px/1.1 var(--serif); letter-spacing: -.02em; }
+.sahaya-assistant .who small { display: flex; align-items: center; gap: 6px; color: #d1e2d7; font-size: 12px; margin-top: 2px; }
+.sahaya-assistant .online-dot { width: 7px; height: 7px; border-radius: 50%; background: #7fd39b; box-shadow: 0 0 0 3px #7fd39b33; }
 
 .sahaya-assistant .call-button,
+.sahaya-assistant .checklist-button,
 .sahaya-assistant .vision-open {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  min-height: 44px;
+  min-height: 40px;
   border: 1px solid transparent;
   border-radius: 10px;
   padding: 0 14px;
@@ -81,86 +81,94 @@
   white-space: nowrap;
 }
 
-.sahaya-assistant .call-button { background: #ffffff13; color: inherit; border-color: #ffffff47; }
-.sahaya-assistant .call-button:hover { background: #ffffff2a; }
+.sahaya-assistant .call-button { background: var(--gold); color: #fff; }
+.sahaya-assistant .call-button:hover { background: #956622; }
+.sahaya-assistant .checklist-button { display: none; position: relative; background: #ffffff13; color: inherit; border-color: #ffffff47; }
+.sahaya-assistant .checklist-button svg { width: 18px; height: 18px; }
+.sahaya-assistant .checklist-button em {
+  display: grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 10px;
+  background: var(--gold);
+  color: #fff;
+  font-style: normal;
+  font-size: 11px;
+}
+.sahaya-assistant .checklist-button.pulse { animation: assistant-pulse 1.4s ease; }
+@keyframes assistant-pulse { 0%, 100% { box-shadow: 0 0 0 0 #e3b45500 } 30% { box-shadow: 0 0 0 6px #e3b45566 } }
 
 .sahaya-assistant .assistant-feed {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior-y: contain;
+  background:
+    radial-gradient(circle at 12% 0, #f3ecd9 0, transparent 40%),
+    radial-gradient(circle at 100% 100%, #eef3ea 0, transparent 45%),
+    var(--app);
 }
 
-.sahaya-assistant .assistant-welcome {
-  min-height: 100%;
+.sahaya-assistant .assistant-messages {
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  align-items: flex-start;
-  padding: clamp(22px, 6dvh, 56px) var(--gutter);
-  background: radial-gradient(ellipse at 0 10%, #eee9d7, transparent 75%);
+  gap: 6px;
+  width: min(100%, 780px);
+  margin: 0 auto;
+  padding: 24px var(--gutter) 18px;
 }
-
-.sahaya-assistant .assistant-welcome h2 {
-  max-width: 14ch;
-  margin: 0;
-  color: var(--deep-green);
-  font: 500 clamp(38px, 6vw, 68px)/1.03 var(--serif);
-  letter-spacing: -.047em;
-  text-wrap: balance;
-}
-
-.sahaya-assistant .assistant-welcome h2::before {
-  content: "";
-  display: block;
-  width: 35px;
-  height: 3px;
-  margin-bottom: 20px;
-  background: var(--gold);
-}
-
-.sahaya-assistant .assistant-welcome p {
-  max-width: 41ch;
-  margin: 15px 0 0;
-  color: var(--muted);
-  font-size: clamp(14px, 2vw, 17px);
-}
-
-.sahaya-assistant .assistant-welcome ul {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 7px 12px;
-  margin: 15px 0 0;
-  padding: 0;
-  list-style: none;
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.sahaya-assistant .assistant-welcome li + li { border-inline-start: 1px solid #b1b9aa; padding-inline-start: 12px; }
-.sahaya-assistant .assistant-messages { display: flex; flex-direction: column; gap: 6px; }
-.sahaya-assistant .assistant-messages:not(:empty) { padding: 22px var(--gutter); }
 
 .sahaya-assistant .msg {
   min-width: 0;
-  max-width: min(90%, 62ch);
+  max-width: min(78%, 62ch);
   padding: 10px 14px;
-  border-radius: 14px;
+  border-radius: 16px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   font-size: 15px;
+  box-shadow: 0 1px 2px #17382c12;
 }
 
-.sahaya-assistant .msg.first { margin-top: 6px; }
+.sahaya-assistant .msg.first { margin-top: 8px; }
 .sahaya-assistant .msg.out { align-self: flex-end; background: #dcecdf; border-end-end-radius: 4px; }
-.sahaya-assistant .msg.in { align-self: flex-start; background: var(--panel); border-end-start-radius: 4px; }
-.sahaya-assistant .msg a, .sahaya-assistant .retry { color: var(--green); text-decoration: underline; text-underline-offset: 2px; }
+.sahaya-assistant .msg.in { align-self: flex-start; background: #fff; border: 1px solid var(--rule); border-end-start-radius: 4px; }
+.sahaya-assistant .msg a, .sahaya-assistant .retry, .sahaya-assistant .show-panel { color: var(--green); text-decoration: underline; text-underline-offset: 2px; }
 .sahaya-assistant .retry { display: block; background: none; border: 0; min-height: 44px; padding: 0; }
+.sahaya-assistant .show-panel { display: none; margin-top: 6px; padding: 0; background: none; border: 0; font-weight: 600; }
 .sahaya-assistant .msg .meta { display: flex; align-items: center; justify-content: flex-end; gap: 4px; color: var(--muted); font-size: 11px; }
 .sahaya-assistant .msg .meta svg { width: 16px; height: 11px; }
 .sahaya-assistant .tick { fill: var(--muted); }
 .sahaya-assistant .tick.read { fill: var(--green); }
+
+/* Sahaya's greeting, language chips and quick replies */
+.sahaya-assistant .msg.greeting { max-width: min(88%, 58ch); }
+.sahaya-assistant .lang-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; white-space: normal; }
+.sahaya-assistant .lang-chips button {
+  min-height: 34px;
+  padding: 0 14px;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  background: var(--app);
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 13px;
+}
+.sahaya-assistant .lang-chips button:hover { border-color: var(--green); }
+.sahaya-assistant .lang-chips button.on { background: var(--deep-green); border-color: var(--deep-green); color: #fff; }
+.sahaya-assistant .quick-replies { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 6px; }
+.sahaya-assistant .quick-replies button {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid #c9d8c9;
+  border-radius: 999px;
+  background: #f1f6ef;
+  color: var(--green);
+  font-weight: 600;
+  font-size: 13px;
+}
+.sahaya-assistant .quick-replies button:hover:enabled { background: #e1ede0; border-color: var(--green); }
 
 .sahaya-assistant .callcard { display: flex; align-items: center; gap: 10px; padding: 3px 0; }
 .sahaya-assistant .callcard .ci { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 50%; background: #c6dfcb; }
@@ -169,7 +177,7 @@
 .sahaya-assistant .callcard b { display: block; }
 .sahaya-assistant .call-result { color: var(--muted); font-size: 13px; }
 
-.sahaya-assistant .typing { align-self: flex-start; background: var(--panel); border-radius: 14px; padding: 4px 13px 7px; }
+.sahaya-assistant .typing { align-self: flex-start; background: #fff; border: 1px solid var(--rule); border-radius: 14px; padding: 4px 13px 7px; }
 .sahaya-assistant .typing span { display: inline-block; width: 5px; height: 5px; margin: 0 2px; border-radius: 50%; background: var(--muted); animation: assistant-blink 1.2s infinite; }
 .sahaya-assistant .typing span:nth-child(2) { animation-delay: .2s; }
 .sahaya-assistant .typing span:nth-child(3) { animation-delay: .4s; }
@@ -177,39 +185,17 @@
 
 .sahaya-assistant .assistant-dock {
   flex: none;
-  padding: 14px var(--gutter) 13px;
+  padding: 10px var(--gutter) 10px;
   border-top: 1px solid var(--rule);
   background: var(--app);
 }
-
-.sahaya-assistant .assistant-topics p { margin: 0 0 7px; font-size: 12px; font-weight: 700; color: var(--muted); }
-.sahaya-assistant .topic-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.sahaya-assistant .topic {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 7px;
-  min-height: 58px;
-  padding: 7px 12px;
-  border: 1px solid var(--rule);
-  border-radius: 10px;
-  background: var(--panel);
-  color: var(--ink);
-  font-size: 13px;
-  font-weight: 600;
-  text-align: start;
-  overflow-wrap: anywhere;
-}
-.sahaya-assistant .topic:hover:enabled { background: #e5eee1; border-color: #a5bfa9; }
-.sahaya-assistant .topic small { display: block; margin-bottom: 2px; color: var(--muted); font-size: 11px; }
-.sahaya-assistant .topic svg { width: 16px; height: 16px; fill: var(--green); flex: none; }
+.sahaya-assistant .assistant-dock > * { width: min(100%, 780px); margin-inline: auto; }
 
 .sahaya-assistant .assistant-composer {
   display: flex;
   align-items: flex-end;
   gap: 5px;
   padding: 5px;
-  margin-top: 14px;
   background: #fff;
   border: 1px solid #a9b8aa;
   border-radius: 14px;
@@ -229,7 +215,7 @@
   font: inherit;
 }
 .sahaya-assistant .assistant-composer textarea::placeholder { color: var(--muted); }
-.sahaya-assistant .vision-open { background: #e8efe5; color: var(--green); }
+.sahaya-assistant .vision-open { min-height: 44px; background: #e8efe5; color: var(--green); }
 .sahaya-assistant .vision-open:hover { background: #d9e8da; }
 .sahaya-assistant .vision-open svg { width: 18px; height: 18px; fill: currentColor; flex: none; }
 
@@ -248,7 +234,9 @@
 .sahaya-assistant .send-button:hover:enabled { background: var(--deep-green); }
 .sahaya-assistant .send-button:disabled { background: #e3ebe2; color: #476653; opacity: 1; }
 .sahaya-assistant .send-button svg { width: 21px; height: 21px; fill: currentColor; }
-.sahaya-assistant .assistant-note { margin: 9px 0 0; color: var(--muted); text-align: center; font-size: 11px; }
+.sahaya-assistant .assistant-note { margin: 7px auto 0; color: var(--muted); text-align: center; font-size: 11px; }
+
+.sahaya-assistant .drawer-scrim { display: none; }
 
 .sahaya-assistant #call {
   position: absolute;
@@ -298,33 +286,42 @@
 .sahaya-assistant .round.end { background: var(--red); }
 .sahaya-assistant #remote { display: none; }
 
+
+/* narrow screens: the checklist becomes a slide-over drawer */
+@media (max-width: 900px) {
+  .sahaya-assistant .assistant-shell { grid-template-columns: minmax(0, 1fr); }
+  .sahaya-assistant .checklist-button { display: inline-flex; }
+  .sahaya-assistant .show-panel { display: block; }
+  .sahaya-assistant .panel-slot {
+    position: absolute;
+    inset: 0 0 0 auto;
+    z-index: 4;
+    width: min(420px, 92vw);
+    border: 0;
+    box-shadow: -18px 0 40px #17382c33;
+    transform: translateX(105%);
+    transition: transform .28s ease;
+  }
+  .sahaya-assistant .drawer-open .panel-slot { transform: none; }
+  .sahaya-assistant .drawer-scrim { display: block; position: absolute; inset: 0; z-index: 3; border: 0; background: #0e2a2255; }
+  .sahaya-assistant .panel-slot .sp-close { display: grid; }
+}
+
 @media (max-width: 540px) {
-  .sahaya-assistant { padding: 0; }
-  .sahaya-assistant .assistant-shell { width: 100%; height: 100dvh; min-height: 350px; border: 0; border-radius: 0; }
-  .sahaya-assistant .assistant-header { gap: 8px; padding: 10px var(--gutter) 10px 8px; }
-  .sahaya-assistant .avatar { width: 38px; height: 38px; }
-  .sahaya-assistant .who h1 { font-size: 22px; }
+  .sahaya-assistant .assistant-header { gap: 7px; padding: 6px 10px 6px 4px; }
+  .sahaya-assistant .avatar { width: 34px; height: 34px; }
+  .sahaya-assistant .who h1 { font-size: 18px; }
   .sahaya-assistant .who small { font-size: 11px; }
-  .sahaya-assistant .call-button, .sahaya-assistant .vision-open { gap: 5px; padding-inline: 9px; font-size: 12px; }
-  .sahaya-assistant .assistant-composer textarea::placeholder { font-size: 14px; }
-  .sahaya-assistant .assistant-dock { padding-bottom: max(11px, env(safe-area-inset-bottom)); }
-  .sahaya-assistant .topic { padding-inline: 7px; font-size: 12px; }
-  .sahaya-assistant .topic svg { display: none; }
-}
-
-@media (max-width: 360px) {
-  .sahaya-assistant .assistant-welcome h2 { font-size: 36px; }
-}
-
-@media (max-height: 560px), (max-width: 360px) {
-  .sahaya-assistant .assistant-welcome { padding-block: 16px; }
-  .sahaya-assistant .assistant-welcome h2::before { margin-bottom: 10px; }
-  .sahaya-assistant .assistant-welcome p, .sahaya-assistant .assistant-welcome ul { margin-top: 8px; }
-  .sahaya-assistant .assistant-dock { padding-top: 8px; }
-  .sahaya-assistant .assistant-composer { margin-top: 8px; }
+  .sahaya-assistant :is(.call-button, .checklist-button) span { display: none; }
+  .sahaya-assistant :is(.call-button, .checklist-button) { padding-inline: 10px; }
+  .sahaya-assistant .vision-open { gap: 5px; padding-inline: 9px; font-size: 12px; }
+  .sahaya-assistant .vision-open span { display: none; }
+  .sahaya-assistant .msg { max-width: 88%; }
+  .sahaya-assistant .assistant-dock { padding-bottom: max(8px, env(safe-area-inset-bottom)); }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .sahaya-assistant .ring { transition: none; }
-  .sahaya-assistant .typing span { animation: none; }
+  .sahaya-assistant .typing span, .sahaya-assistant .checklist-button.pulse { animation: none; }
+  .sahaya-assistant .panel-slot { transition: none; }
 }

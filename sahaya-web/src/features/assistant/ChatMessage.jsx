@@ -28,8 +28,8 @@ function ReplyText({ text }) {
   return parts
 }
 
-export default function ChatMessage({ message, first, retry, busy }) {
-  const { direction, text, stamp, sent, call, error } = message
+export default function ChatMessage({ message, first, retry, busy, onShowPanel }) {
+  const { direction, text, stamp, sent, call, error, hasDetails } = message
 
   return (
     <div className={`msg ${direction}${first ? ' first' : ''}`}>
@@ -39,6 +39,9 @@ export default function ChatMessage({ message, first, retry, busy }) {
           <span><b>Voice call</b><span className="call-result">{call.failed || !call.duration ? call.reason : call.duration}</span></span>
         </div>
       ) : direction === 'in' ? <ReplyText text={text} /> : text}
+      {hasDetails && onShowPanel && (
+        <button className="show-panel" type="button" onClick={onShowPanel}>View checklist →</button>
+      )}
       {error && <button className="retry" type="button" onClick={retry} disabled={busy}>Retry</button>}
       <span className="meta" aria-hidden="true">
         {stamp}
