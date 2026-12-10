@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import ChatLinks from './ChatLinks.jsx'
 
 const N = 377                    // frames in /public/frames (48 fps, motion-interpolated)
 const LAST = N - 1
@@ -33,7 +34,7 @@ function smoothDamp(current, target, velocity, smoothTime, maxSpeed, dt) {
  * Nothing moves until the viewer scrolls, swipes or presses a key/the button,
  * and it stops as soon as they stop. Scrolling back up is ignored.
  */
-export default function GateIntro({ homeRef, onReady, onEnter }) {
+export default function GateIntro({ homeRef, onReady, onEnter, onChatSelect }) {
   const canvasRef = useRef(null)
   const barRef = useRef(null)
   const btnRef = useRef(null)
@@ -303,7 +304,10 @@ export default function GateIntro({ homeRef, onReady, onEnter }) {
         <span>Scroll to enter<small>use your mouse wheel or swipe up</small></span>
       </button>
       <div className="bar" ref={barRef} />
-      <button type="button" className="intro-skip" ref={skipRef}>Skip intro</button>
+      <div className="intro-actions">
+        <nav className="intro-chat-links" aria-label="Chat with Sahaya"><ChatLinks onSelect={onChatSelect} /></nav>
+        <button type="button" className="intro-skip" ref={skipRef}>Skip intro</button>
+      </div>
 
       <div className="loader" ref={loaderRef} role="status" aria-live="polite" aria-label="Loading the Sahaya entrance">
         <div className="loader-mark" aria-hidden="true">

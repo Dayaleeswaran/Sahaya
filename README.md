@@ -13,6 +13,7 @@
 </p>
 
 <p align="center">
+  <a href="https://t.me/Sahaya_lk"><b>Chat on Telegram (@Sahaya_lk)</b></a> ·
   <a href="#why-sahaya"><b>The problem</b></a> ·
   <a href="#meet-sahaya"><b>The experience</b></a> ·
   <a href="#capabilities"><b>Capabilities</b></a> ·
@@ -65,7 +66,7 @@ Public-service information can be scattered across notice boards, PDFs, circular
     </td>
     <td width="33%" valign="top">
       <h3>02 &nbsp; Chat with it</h3>
-      <p>Use the website or WhatsApp. Type in your own script, Singlish or Tanglish, and receive an answer with source references.</p>
+      <p>Use the website or <a href="https://t.me/Sahaya_lk">chat with @Sahaya_lk on Telegram</a>. Type in your own script, Singlish or Tanglish, and receive an answer with source references.</p>
       <p><sub>TEXT · YOUR LANGUAGE, YOUR STYLE</sub></p>
     </td>
     <td width="33%" valign="top">
