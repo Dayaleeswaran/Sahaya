@@ -242,6 +242,7 @@ Sahaya/
 
 - [API and channel setup](sahaya-api/README.md) covers Python, Google AI credentials, and the independent commands for the web API, Telegram, WhatsApp, and Twilio.
 - [Web setup](sahaya-web/README.md) covers pnpm, Vite environment settings, using the assistant, and serving the production build.
+- [Docker deployment](deploy/README.md) covers hosting the web app and optional channels on one public HTTPS endpoint.
 
 The source video is stored separately. To rebuild the frames, place it at `Video/Camera_gliding_through_golden_gate_67c3ae6a_1080p.mp4` and run `python sahaya-web/scripts/make_frames.py` from the repository root. This requires `numpy`, `opencv-python-headless`, `Pillow`, and `ffmpeg` on the PATH.
 

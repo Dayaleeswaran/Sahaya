@@ -20,6 +20,8 @@ import math
 import os
 import re
 import sys
+import tempfile
+from pathlib import Path
 from urllib.parse import urlparse
 
 from loguru import logger
@@ -38,19 +40,24 @@ PUBLIC_FIELDS = ("service", "applies_when", "steps", "documents", "fees", "where
                  "office", "forms", "source_title", "source_url", "status")
 
 _records: list[dict] | None = None
+_records_version: tuple[int, int, int, int] | None = None
 _index: dict | None = None
 
 
 # ---------------------------------------------------------------------------------------------- records
 def load_records() -> list[dict]:
-    global _records
-    if _records is None:
-        records = json.loads(RECORDS_FILE.read_text(encoding="utf-8"))
-        ids = {r.get("id") for r in records}
-        for r in records:
-            validate_record(r, ids)
-        _records = records
-    return _records
+    global _records, _records_version
+    with RECORDS_FILE.open(encoding="utf-8") as file:
+        stat = os.fstat(file.fileno())
+        version = (stat.st_dev, stat.st_ino, stat.st_mtime_ns, stat.st_size)
+        if _records is not None and _records_version == version:
+            return _records
+        records = json.load(file)
+    ids = {r.get("id") for r in records}
+    for r in records:
+        validate_record(r, ids)
+    _records, _records_version = records, version
+    return records
 
 
 STATUSES = ("draft", "approved", "needs_source")
@@ -92,10 +99,23 @@ def get_record(record_id: str) -> dict | None:
     return next((r for r in load_records() if r["id"] == record_id), None)
 
 
+def write_atomic(path: Path, data: bytes) -> None:
+    """Publish complete files to other processes sharing the knowledge volume."""
+    file = tempfile.NamedTemporaryFile(dir=path.parent, delete=False)
+    temporary = Path(file.name)
+    try:
+        with file:
+            file.write(data)
+        temporary.replace(path)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
 def save_records(records: list[dict]):
     global _records
-    RECORDS_FILE.write_text(json.dumps(records, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    _records = records
+    data = json.dumps(records, ensure_ascii=False, indent=2) + "\n"
+    write_atomic(RECORDS_FILE, data.encode("utf-8"))
+    _records = None
 
 
 def usable(record: dict) -> bool:
@@ -132,22 +152,24 @@ async def _embed(texts: list[str]) -> list[list[float]]:
     return list(await asyncio.gather(*(_embed_one(t) for t in texts)))
 
 
-async def _ensure_index() -> dict:
+async def _ensure_index(records: list[dict]) -> dict:
     """{record id: {"hash": ..., "vector": [...]}}; only new or changed records are embedded."""
     global _index
     if _index is None:
         _index = json.loads(INDEX_FILE.read_text(encoding="utf-8")) if INDEX_FILE.exists() else {}
-    records = load_records()
-    stale = [r for r in records if _index.get(r["id"], {}).get("hash") != _hash(_search_text(r))]
-    if stale:
+    index = dict(_index)
+    stale = [r for r in records if index.get(r["id"], {}).get("hash") != _hash(_search_text(r))]
+    gone = set(index) - {r["id"] for r in records}
+    if stale or gone:
         vectors = await _embed([_search_text(r) for r in stale])
         for r, v in zip(stale, vectors):
-            _index[r["id"]] = {"hash": _hash(_search_text(r)), "vector": v}
-        for gone in set(_index) - {r["id"] for r in records}:
-            _index.pop(gone)
-        INDEX_FILE.write_text(json.dumps(_index), encoding="utf-8")
+            index[r["id"]] = {"hash": _hash(_search_text(r)), "vector": v}
+        for record_id in gone:
+            index.pop(record_id)
+        write_atomic(INDEX_FILE, json.dumps(index).encode("utf-8"))
+        _index = index
         logger.info(f"Knowledge base index updated for {[r['id'] for r in stale]}")
-    return _index
+    return index
 
 
 def _cosine(a: list[float], b: list[float]) -> float:
@@ -181,9 +203,10 @@ def _topic(r: dict) -> str:
 async def search(query: str, lang: str = "en") -> dict:
     """Best matching record, two options to choose between, or not found."""
     try:
-        index = await _ensure_index()
+        records = load_records()
+        index = await _ensure_index(records)
         qv = (await _embed([query]))[0]
-        scored = sorted(((_cosine(qv, index[r["id"]]["vector"]), r) for r in load_records()),
+        scored = sorted(((_cosine(qv, index[r["id"]]["vector"]), r) for r in records),
                         key=lambda x: x[0], reverse=True)
         method, min_score = "meaning", MIN_SCORE
     except Exception as e:

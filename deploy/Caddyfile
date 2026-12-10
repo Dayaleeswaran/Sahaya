@@ -1,0 +1,23 @@
+{$SAHAYA_SITE_ADDRESS:http://localhost} {
+	request_body {
+		max_size 24MB
+	}
+
+	redir /api /api/health 307
+
+	handle /whatsapp {
+		reverse_proxy whatsapp:7863
+	}
+
+	handle /twilio/* {
+		reverse_proxy twilio:7864
+	}
+
+	handle {
+		reverse_proxy api:7861
+	}
+
+	handle_errors 502 503 504 {
+		respond "Service unavailable" 503
+	}
+}

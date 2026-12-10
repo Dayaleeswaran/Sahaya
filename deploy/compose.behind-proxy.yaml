@@ -1,0 +1,4 @@
+services:
+  gateway:
+    ports: !override
+      - "${SAHAYA_BIND_IP:-127.0.0.1}:${SAHAYA_HTTP_PORT:-8697}:80"

@@ -76,6 +76,17 @@ class OfficerTests(unittest.TestCase):
         self.assertEqual(audit[0]["changed"], ["fees"])
         self.assertTrue(all(a["by"] == "Sahaya officer" for a in audit))
 
+    def test_cached_records_reload_after_another_process_replaces_the_file(self):
+        cached = kb.load_records()
+        replacement = [
+            {**record, "fees": "Rs. 1,500 (test)"} if record["id"] == "nic_lost" else record
+            for record in cached
+        ]
+        kb.write_atomic(self.records, json.dumps(replacement, ensure_ascii=False).encode("utf-8"))
+
+        self.assertIsNot(kb.load_records(), cached)
+        self.assertEqual(kb.get_record("nic_lost")["fees"], "Rs. 1,500 (test)")
+
     def test_rules_unofficial_form_link_and_missing_source(self):
         headers = self.auth()
         bad = self.fields("nic_lost", forms=[{"name": "Form", "url": "https://drp-gov.lk.example.com/form.pdf"}])

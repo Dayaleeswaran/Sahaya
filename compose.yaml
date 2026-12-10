@@ -1,0 +1,105 @@
+name: sahaya
+
+x-backend: &backend
+  image: sahaya-backend:local
+  pull_policy: never
+  init: true
+  restart: unless-stopped
+  stop_grace_period: 30s
+  env_file: "${SAHAYA_BACKEND_ENV_FILE:-./sahaya-api/.env}"
+  volumes:
+    - kb_data:/srv/sahaya/sahaya-api/data/kb
+    - service_logs:/srv/sahaya/sahaya-api/logs
+    - type: bind
+      source: ./sahaya-api/data/vision
+      target: /srv/sahaya/sahaya-api/data/vision
+      read_only: true
+      bind:
+        create_host_path: false
+
+x-backend-environment: &backend-environment
+  SAHAYA_LOG_DIR: /srv/sahaya/sahaya-api/logs
+  SAHAYA_VISION_DATA_DIR: /srv/sahaya/sahaya-api/data/vision
+
+x-healthcheck: &healthcheck
+  interval: 30s
+  timeout: 5s
+  start_period: 40s
+  retries: 3
+
+services:
+  gateway:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    networks: [default, web]
+    environment:
+      SAHAYA_SITE_ADDRESS: "${SAHAYA_SITE_ADDRESS:-http://localhost}"
+    ports:
+      - "${SAHAYA_BIND_IP:-127.0.0.1}:${SAHAYA_HTTP_PORT:-8080}:80"
+      - "${SAHAYA_BIND_IP:-127.0.0.1}:${SAHAYA_HTTPS_PORT:-8443}:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      api:
+        condition: service_healthy
+
+  api:
+    <<: *backend
+    networks: [web]
+    build:
+      context: .
+      args:
+        VITE_WHATSAPP_URL: "${VITE_WHATSAPP_URL:-}"
+        VITE_INTRO_TIMEOUT_MS: "${VITE_INTRO_TIMEOUT_MS:-8000}"
+    environment:
+      <<: *backend-environment
+      API_ENABLED: "true"
+      # The isolated web network contains only the API and Caddy.
+      FORWARDED_ALLOW_IPS: "*"
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:7861/api/health', timeout=3).close()"]
+
+  telegram:
+    <<: *backend
+    profiles: ["telegram"]
+    command: ["python", "-m", "uvicorn", "app.entrypoints.telegram:app", "--host", "0.0.0.0", "--port", "7862"]
+    environment:
+      <<: *backend-environment
+      TELEGRAM_ENABLED: "true"
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:7862/health', timeout=3).close()"]
+
+  whatsapp:
+    <<: *backend
+    profiles: ["whatsapp"]
+    command: ["python", "-m", "uvicorn", "app.entrypoints.whatsapp:app", "--host", "0.0.0.0", "--port", "7863"]
+    environment:
+      <<: *backend-environment
+      WHATSAPP_ENABLED: "true"
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:7863/health', timeout=3).close()"]
+
+  twilio:
+    <<: *backend
+    profiles: ["twilio"]
+    command: ["python", "-m", "uvicorn", "app.entrypoints.twilio:app", "--host", "0.0.0.0", "--port", "7864"]
+    environment:
+      <<: *backend-environment
+      TWILIO_ENABLED: "true"
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:7864/health', timeout=3).close()"]
+
+networks:
+  web:
+
+volumes:
+  kb_data:
+  service_logs:
+  caddy_data:
+  caddy_config:
