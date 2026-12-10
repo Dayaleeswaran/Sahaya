@@ -17,7 +17,7 @@
   #intro.done{opacity:0;pointer-events:none}
   #gate{position:absolute;inset:0;width:100%;height:100%;display:block}
 
-  /* intro loader: shown until the gate's frames are downloaded (or skipped on a slow network) */
+  /* Intro loader stays visible until the frames are ready or the visitor skips. */
   #intro:not(.open) .enter,#intro:not(.open) .bar{opacity:0;visibility:hidden;animation:none}
   .loader{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;
     gap:6px;padding:24px;text-align:center;color:var(--green-2);
@@ -32,7 +32,6 @@
     stroke-dashoffset:calc(1 - var(--p,0));transition:stroke-dashoffset .35s ease;
     filter:drop-shadow(0 0 6px rgba(227,180,85,.55))}
   .arch-step{stroke:var(--gold);stroke-width:3;opacity:.55}
-  .loader.completing .arch-fill{transition:none}
   .loader-mark img{position:absolute;left:50%;top:56%;width:54%;aspect-ratio:1;transform:translate(-50%,-50%);
     padding:6%;border-radius:50%;background:#fff;object-fit:contain;
     box-shadow:0 8px 26px rgba(120,86,20,.18),0 0 0 4px rgba(201,150,47,.14);animation:loader-breathe 2.6s ease-in-out infinite}
@@ -43,10 +42,11 @@
   .loader-caption span[lang="si"]{animation-delay:2.5s;font-family:"Noto Sans Sinhala",var(--sans);font-size:.82em}
   .loader-caption span[lang="ta"]{animation-delay:5s;font-family:"Noto Sans Tamil",var(--sans);font-size:.78em}
   @keyframes loader-caption{0%{opacity:0;transform:translateY(6px)}6%,30%{opacity:1;transform:none}36%,100%{opacity:0;transform:translateY(-6px)}}
-  .loader-skip{position:absolute;bottom:max(5vh,24px);left:50%;transform:translateX(-50%);padding:10px 16px;border:0;
-    border-radius:999px;background:transparent;color:var(--muted);font:500 13px/1 var(--sans);cursor:pointer}
-  .loader-skip:hover{color:var(--green-2);background:rgba(201,150,47,.12)}
-  .loader-skip:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+  .intro-skip,.intro-retry{padding:10px 16px;min-height:44px;border:1px solid var(--line);
+    border-radius:999px;background:var(--paper);color:var(--green-2);font:600 13px/1 var(--sans);cursor:pointer}
+  .intro-skip{position:absolute;z-index:3;top:max(12px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right))}
+  .intro-skip:hover,.intro-retry:hover{background:var(--cream)}
+  .intro-skip:focus-visible,.intro-retry:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
   @media (prefers-reduced-motion:reduce){
     .loader-mark img,.loader-caption span{animation:none}
     .loader-caption span[lang="en"]{opacity:1}

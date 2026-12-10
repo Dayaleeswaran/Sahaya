@@ -8,7 +8,6 @@ COPY sahaya-web/index.html sahaya-web/vite.config.js ./
 COPY sahaya-web/public/ ./public/
 COPY sahaya-web/src/ ./src/
 ARG VITE_WHATSAPP_URL=""
-ARG VITE_INTRO_TIMEOUT_MS=8000
 RUN npm run build
 
 FROM python:3.11-slim-bookworm

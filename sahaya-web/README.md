@@ -23,11 +23,12 @@ The defaults work for local development. To override either setting, copy [`.env
 | --- | --- | --- |
 | `SAHAYA_API_URL` | `http://127.0.0.1:7861` | Where Vite forwards `/api` requests during development and preview. Set it to the backend origin without an `/api` suffix. |
 | `VITE_WHATSAPP_URL` | Empty | The destination for the landing page's WhatsApp button. Leave it empty to open `/assistant`, or use a link such as `https://wa.me/94771234567` with your own number. |
-| `VITE_INTRO_TIMEOUT_MS` | `8000` | How long the intro loader waits for the gate animation frames. On a slow connection the page skips straight to the site after this time. |
 
 Restart Vite after editing `.env.local`. Vite embeds `VITE_*` values in the public build, so keep Google and channel credentials in the [API environment](../sahaya-api/README.md#configure-the-api-environment).
 
 ## Use the assistant
+
+The home page waits for the gate animation to load, then you can scroll or swipe through it. **Skip intro** is available during loading and playback.
 
 - **Chat** accepts questions in English, Sinhala, and Tamil. Choose a common question or type your own. The checklist panel beside the chat shows the documents to bring, fees, steps, official forms, the source, and the office. On a phone, open it with the **Checklist** button.
 - **Voice call** uses your browser microphone. Grant access when prompted and use the end-call button when you finish.

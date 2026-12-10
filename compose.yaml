@@ -52,7 +52,6 @@ services:
       context: .
       args:
         VITE_WHATSAPP_URL: "${VITE_WHATSAPP_URL:-}"
-        VITE_INTRO_TIMEOUT_MS: "${VITE_INTRO_TIMEOUT_MS:-8000}"
     environment:
       <<: *backend-environment
       API_ENABLED: "true"

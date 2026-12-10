@@ -20,7 +20,7 @@ SAHAYA_HTTP_PORT=80
 SAHAYA_HTTPS_PORT=443
 ```
 
-With the default values from the example, Caddy is available at [http://localhost:8080](http://localhost:8080) on the machine running Docker. Set `VITE_WHATSAPP_URL` or `VITE_INTRO_TIMEOUT_MS` in the root file if needed and rebuild the image to apply them.
+With the default values from the example, Caddy is available at [http://localhost:8080](http://localhost:8080) on the machine running Docker. If you set `VITE_WHATSAPP_URL` in the root file, rebuild the image to apply it.
 
 If an existing host proxy handles HTTPS, set `SAHAYA_SITE_ADDRESS=http://your-public-domain`, `SAHAYA_BIND_IP=127.0.0.1`, and `SAHAYA_HTTP_PORT=8697`. Point the host proxy at `http://127.0.0.1:8697`. For all Compose commands below, use `docker compose -f compose.yaml -f deploy/compose.behind-proxy.yaml` to publish only that HTTP port. This override requires Compose 2.24.4 or newer.
 
