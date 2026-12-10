@@ -89,7 +89,7 @@ async def fetch(url: str) -> bytes | None:
         logger.warning("Form download failed ({})", type(e).__name__)
         return None
     CACHE_DIR.mkdir(exist_ok=True)
-    path.write_bytes(data)
+    kb.write_atomic(path, data)
     return data
 
 

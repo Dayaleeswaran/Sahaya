@@ -5,17 +5,36 @@ import GateIntro from './GateIntro.jsx'
 import Home from './Home.jsx'
 import WhatsAppFab from './WhatsAppFab.jsx'
 
+const INTRO_SEEN_KEY = 'sahaya:intro-seen'
+
+function hasSeenIntro() {
+  try {
+    return sessionStorage.getItem(INTRO_SEEN_KEY) === 'true'
+  } catch {
+    return false
+  }
+}
+
+function rememberIntro() {
+  try {
+    sessionStorage.setItem(INTRO_SEEN_KEY, 'true')
+  } catch {
+    // The intro still works when the browser blocks storage.
+  }
+}
+
 export default function App() {
   const homeRef = useRef(null)
-  const [entered, setEntered] = useState(false)
+  const [entered, setEntered] = useState(hasSeenIntro)
 
-  // always begin at the very first frame, at the top, with the page locked
+  // Start at the top on each visit.
   useEffect(() => {
     if ('scrollRestoration' in history) history.scrollRestoration = 'manual'
     window.scrollTo(0, 0)
   }, [])
 
   const onEnter = useCallback(() => {
+    rememberIntro()
     document.body.classList.remove('intro-lock')
     window.scrollTo(0, 0)
     setEntered(true)                     // the gate unmounts and never comes back
@@ -24,6 +43,7 @@ export default function App() {
   // smooth scrolling for the homepage, only after the viewer has crossed the threshold
   useEffect(() => {
     if (!entered) return
+    document.body.classList.remove('intro-lock')
     const lenis = new Lenis({ lerp: 0.085, wheelMultiplier: 0.9, touchMultiplier: 1.4, smoothWheel: true })
     let raf = requestAnimationFrame(function loop(t) { lenis.raf(t); raf = requestAnimationFrame(loop) })
     const onClick = (e) => {
@@ -41,7 +61,7 @@ export default function App() {
   return (
     <>
       <Home homeRef={homeRef} entered={entered} />
-      {!entered && <GateIntro homeRef={homeRef} onEnter={onEnter} />}
+      {!entered && <GateIntro homeRef={homeRef} onReady={rememberIntro} onEnter={onEnter} />}
       {entered && <WhatsAppFab />}
     </>
   )
